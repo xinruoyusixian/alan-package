@@ -6,14 +6,33 @@ local util = require("luci.util")
 function index()
     entry({"admin", "fwx_network"}, firstchild(), _("Network Setting"), 29).dependent = true
 
-    entry({"admin", "fwx_network", "lan"}, template("fwx_network/lan"), _("LAN Setting"), 20).dependent = true
-    entry({"admin", "fwx_network", "wan"}, template("fwx_network/wan"), _("WAN Setting"), 30).dependent = true
     entry({"admin", "fwx_network", "work_mode"}, template("fwx_network/work_mode"), _("Work Mode"), 10).dependent = true
+    entry({"admin", "fwx_network", "interfaces"}, template("fwx_network/interfaces"), _("Interface Management"), 20).dependent = true
+    entry({"admin", "fwx_network", "devices"}, template("fwx_network/devices"), _("Device Management"), 30).dependent = true
+    entry({"admin", "fwx_network", "dhcp"}, template("fwx_network/dhcp"), _("DHCP server"), 35).dependent = true
+    entry({"admin", "fwx_network", "ipv6"}, template("fwx_network/ipv6"), _("IPv6 settings"), 36).dependent = true
 
-    entry({"admin", "fwx_network", "get_lan_info"}, call("api_get_lan"), nil).leaf = true
-    entry({"admin", "fwx_network", "set_lan_info"}, call("api_set_lan"), nil).leaf = true
-    entry({"admin", "fwx_network", "get_wan_info"}, call("api_get_wan"), nil).leaf = true
-    entry({"admin", "fwx_network", "set_wan_info"}, call("api_set_wan"), nil).leaf = true
+    entry({"admin", "fwx_network", "get_ipv6_config"}, call("get_ipv6_config"), nil).leaf = true
+    entry({"admin", "fwx_network", "set_ipv6_config"}, post("set_ipv6_config"), nil).leaf = true
+
+    entry({"admin", "fwx_network", "get_dhcp_config"}, call("get_dhcp_config"), nil).leaf = true
+    entry({"admin", "fwx_network", "set_dhcp_service"}, post("set_dhcp_service"), nil).leaf = true
+    entry({"admin", "fwx_network", "set_dhcp_host"}, post("set_dhcp_host"), nil).leaf = true
+    entry({"admin", "fwx_network", "get_dhcp_leases"}, call("get_dhcp_leases"), nil).leaf = true
+
+    entry({"admin", "fwx_network", "get_network_device_list"}, call("get_network_device_list"), nil).leaf = true
+    entry({"admin", "fwx_network", "get_network_device_info"}, call("get_network_device_info"), nil).leaf = true
+    entry({"admin", "fwx_network", "add_network_device"}, post("add_network_device"), nil).leaf = true
+    entry({"admin", "fwx_network", "mod_network_device"}, post("mod_network_device"), nil).leaf = true
+    entry({"admin", "fwx_network", "del_network_device"}, post("del_network_device"), nil).leaf = true
+
+    entry({"admin", "fwx_network", "get_interface_list"}, call("get_interface_list"), nil).leaf = true
+    entry({"admin", "fwx_network", "get_interface_info"}, call("get_interface_info"), nil).leaf = true
+    entry({"admin", "fwx_network", "get_interface_status"}, call("get_interface_status"), nil).leaf = true
+    entry({"admin", "fwx_network", "add_interface"}, post("add_interface"), nil).leaf = true
+    entry({"admin", "fwx_network", "mod_interface"}, post("mod_interface"), nil).leaf = true
+    entry({"admin", "fwx_network", "del_interface"}, post("del_interface"), nil).leaf = true
+
     entry({"admin", "fwx_network", "get_work_mode"}, call("api_get_work_mode"), nil).leaf = true
     entry({"admin", "fwx_network", "set_work_mode"}, call("api_set_work_mode"), nil).leaf = true
 end
@@ -31,93 +50,6 @@ local function ubus_call(api, payload)
     payload = payload or {}
     payload.api = api
     return util.ubus("fwx", "common", payload) or { code = 1 }
-end
-
-function api_get_lan()
-    local json = require "luci.jsonc"
-    local http = require "luci.http"
-    local resp = ubus_call("get_lan_info", { data = {} })
-    http.prepare_content("application/json")
-    http.write(json.stringify(resp))
-end
-
-
-function api_set_lan()
-    local json = require "luci.jsonc" 
-    local http = require "luci.http"
-    local body = {
-        proto   = http.formvalue("proto")   or "",
-        ipaddr  = http.formvalue("ipaddr")  or "",
-        netmask = http.formvalue("netmask") or "",
-        gateway = http.formvalue("gateway") or "",
-        dns1    = http.formvalue("dns1")    or "",
-        dns2    = http.formvalue("dns2")    or ""
-    }
-    local dhcp_enable    = tonumber(http.formvalue("dhcp.enable") or http.formvalue("dhcp_enable") or http.formvalue("enable") or 0) or 0
-    local dhcp_start     = tonumber(http.formvalue("dhcp.start") or http.formvalue("dhcp_start") or http.formvalue("start") or 0) or 0
-    local dhcp_limit     = tonumber(http.formvalue("dhcp.limit") or http.formvalue("dhcp_limit") or http.formvalue("limit") or 0) or 0
-    local dhcp_leasetime = tonumber(http.formvalue("dhcp.leasetime") or http.formvalue("dhcp_leasetime") or http.formvalue("leasetime") or 0) or 0
-    body.dhcp = {
-        enable   = dhcp_enable,
-        start    = dhcp_start,
-        limit    = dhcp_limit,
-        leasetime= dhcp_leasetime
-    }
-
-    local empty_form = (body.proto == "" and body.ipaddr == "" and body.netmask == "" and body.gateway == "" and body.dns1 == "" and body.dns2 == "" and dhcp_start == 0 and dhcp_limit == 0 and dhcp_leasetime == 0 and dhcp_enable == 0)
-    if empty_form then
-        local jd = http.jsondata()
-        if jd and next(jd) then
-            body = jd
-        else
-            local data_str = http.formvalue("data")
-            if data_str and #data_str > 0 then
-                body = json.parse(data_str) or body
-            end
-        end
-    end
-    local resp = ubus_call("set_lan_info", { data = body or {} })
-    http.prepare_content("application/json")
-    http.write(json.stringify(resp))
-end
-
-
-function api_get_wan()
-    local json = require "luci.jsonc"
-    local http = require "luci.http"
-    local resp = ubus_call("get_wan_info", { data = {} })
-    http.prepare_content("application/json")
-    http.write(json.stringify(resp))
-end
-
-function api_set_wan()
-    local json = require "luci.jsonc"
-    local http = require "luci.http"
-    local body = {
-        proto   = http.formvalue("proto")   or "",
-        ipaddr  = http.formvalue("ipaddr")  or "",
-        netmask = http.formvalue("netmask") or "",
-        gateway = http.formvalue("gateway") or "",
-        dns1    = http.formvalue("dns1")    or "",
-        dns2    = http.formvalue("dns2")    or "",
-        username = http.formvalue("username") or "",
-        password = http.formvalue("password") or ""
-    }
-    local empty_form = (body.proto == "" and body.ipaddr == "" and body.netmask == "" and body.gateway == "" and body.dns1 == "" and body.dns2 == "" and body.username == "" and body.password == "")
-    if empty_form then
-        local jd = http.jsondata()
-        if jd and next(jd) then
-            body = jd
-        else
-            local data_str = http.formvalue("data")
-            if data_str and #data_str > 0 then
-                body = json.parse(data_str) or body
-            end
-        end
-    end
-    local resp = ubus_call("set_wan_info", { data = body or {} })
-    http.prepare_content("application/json")
-    http.write(json.stringify(resp))
 end
 
 function api_get_work_mode()
@@ -140,3 +72,38 @@ function api_set_work_mode()
     http.write(json.stringify(resp))
 end
 
+local function interface_rpc(api)
+    local http = require "luci.http"
+    local json = require "luci.jsonc"
+    local input = http.formvalue("data") or "{}"
+    http.prepare_content("application/json")
+    http.header("Cache-Control", "no-store")
+    local parsed, body = pcall(json.parse, #input <= 65536 and input or "")
+    if not parsed or type(body) ~= "table" then
+        http.write_json({code = 4000, message = "bad_request"})
+        return
+    end
+    local ok, reply = pcall(ubus_call, api, {data = body})
+    http.write_json(ok and reply or {code = 4000, message = "load_failed"})
+end
+
+function get_ipv6_config() interface_rpc("get_ipv6_config") end
+function set_ipv6_config() interface_rpc("set_ipv6_config") end
+
+function get_dhcp_config() interface_rpc("get_dhcp_config") end
+function set_dhcp_service() interface_rpc("set_dhcp_service") end
+function set_dhcp_host() interface_rpc("set_dhcp_host") end
+function get_dhcp_leases() interface_rpc("get_dhcp_leases") end
+
+function get_interface_list() interface_rpc("get_interface_list") end
+function get_interface_info() interface_rpc("get_interface_info") end
+function get_interface_status() interface_rpc("get_interface_status") end
+function add_interface() interface_rpc("add_interface") end
+function mod_interface() interface_rpc("mod_interface") end
+function del_interface() interface_rpc("del_interface") end
+
+function get_network_device_list() interface_rpc("get_network_device_list") end
+function get_network_device_info() interface_rpc("get_network_device_info") end
+function add_network_device() interface_rpc("add_network_device") end
+function mod_network_device() interface_rpc("mod_network_device") end
+function del_network_device() interface_rpc("del_network_device") end

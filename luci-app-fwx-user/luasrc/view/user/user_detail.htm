@@ -1,7 +1,9 @@
 <link rel="stylesheet" href="<%=resource%>/css/common.css">
 <% local dsp=require "luci.dispatcher" -%>
+<%+user/identity%>
 <script type="text/javascript" src="<%=resource%>/jquery-3.7.1.min.js"></script>
 <script type="text/javascript" src="<%=resource%>/echarts.min.js?v=5.0"></script>
+<script type="text/javascript" src="<%=resource%>/fwx-bars.js"></script>
 
 <script type="text/javascript">//<![CDATA[
 	const FWX_ECHART_RENDERER = 'svg';
@@ -80,6 +82,7 @@
 		if (!mac) return;
 		
 		loadUserBasicInfo();
+		init_user_qos();
 	
 		var activeTab = document.querySelector('.tab-body.active');
 		if (activeTab) {
@@ -96,6 +99,104 @@
 		}
 	}
 	
+	function init_user_qos() {
+		var $panel = $('#user-qos');
+		var dialog = $panel[0];
+		var $cancel = $('#user-qos-cancel');
+		var pending_load;
+		var $rates = $panel.find('input');
+		var $save = $('#user-qos-save');
+		var $refresh = $('#user-qos-refresh');
+		var $status = $('#user-qos-status');
+
+		function show_status(message, error) {
+			$status.toggleClass('is-error', !!error).text(message);
+		}
+
+		function update_preview() {
+			var value = this.value.replace(/\D/g, '').slice(0, 7);
+			if (this.value !== value)
+				this.value = value;
+			var mbps = value ? Math.floor(Number(value) * 1000 / 128) / 1000 : '--';
+			$(this).next().find('b').text(mbps + ' Mbps');
+			show_status('');
+		}
+
+		function set_disabled(disabled) {
+			$rates.add($save).prop('disabled', disabled);
+		}
+
+		function load_failed() {
+			show_status('<%:Load failed%>', true);
+			$refresh.show();
+		}
+
+		function load_limit() {
+			if (pending_load)
+				pending_load.abort();
+			set_disabled(true);
+			$rates.val('').each(update_preview);
+			$refresh.hide();
+			show_status('<%:Loading...%>');
+			pending_load = $.getJSON('<%=url("admin/fwx/get_qos_user_limit")%>', { mac: mac })
+				.done(function(response) {
+					if (!response || response.code !== 2000 || !response.data) {
+						load_failed();
+						return;
+					}
+					$('#user-qos-upload').val(response.data.upload_kbps);
+					$('#user-qos-download').val(response.data.download_kbps);
+					$rates.each(update_preview);
+					set_disabled(false);
+				}).fail(load_failed).always(function() { pending_load = null; });
+		}
+
+		function save_limit() {
+			var upload = $('#user-qos-upload').val();
+			var download = $('#user-qos-download').val();
+			if (!/^\d+$/.test(upload) || !/^\d+$/.test(download) ||
+					Number(upload) > 5242880 || Number(download) > 5242880) {
+				show_status('<%:Please enter a valid rate.%>', true);
+				return;
+			}
+			set_disabled(true);
+			$cancel.prop('disabled', true);
+			show_status('');
+			$.ajax({
+				url: '<%=url("admin/fwx/set_qos_user_limit")%>',
+				type: 'POST',
+				dataType: 'json',
+				data: { data: JSON.stringify({ mac: mac, upload_kbps: Number(upload), download_kbps: Number(download) }) }
+			}).done(function(response) {
+				if (response && response.code === 2000) {
+					dialog.close();
+					show_detail_toast('<%:Saved successfully%>', false);
+				} else {
+					show_status((response && response.data && response.data.message) || '<%:Save failed%>', true);
+				}
+			}).fail(function() {
+				show_status('<%:Save failed%>', true);
+			}).always(function() {
+				$cancel.prop('disabled', false);
+				set_disabled(false);
+			});
+		}
+
+		$rates.on('input', update_preview);
+		$save.on('click', save_limit);
+		$refresh.on('click', load_limit);
+		$('#user-qos-open').on('click', function() {
+			$('#user-qos-mac').text(mac);
+			load_limit();
+			dialog.showModal();
+		});
+		$cancel.on('click', function() { dialog.close(); });
+		$panel.on('cancel', function(event) {
+			if ($cancel.prop('disabled'))
+				event.preventDefault();
+		});
+	}
+
 	function loadUserBasicInfo() {
 		if (!mac) return;
 		new XHR().get("<%=url('admin/fwx/get_user_basic_info')%>/" + mac, null,
@@ -107,6 +208,31 @@
 		);
 	}
 	
+	function render_user_identity(user) {
+		const identity = client_identity.read(user);
+		const fields = [
+			['<%:Operating system%>', identity.system, !identity.brand],
+			['<%:Device model%>', identity.model]
+		].filter(field => field[1]);
+		const anchor = document.getElementById('basic_info_ip').closest('tr');
+		anchor.parentNode.querySelectorAll('.user-identity-row').forEach(row => row.remove());
+		if (!fields.length) return;
+		const row = document.createElement('tr');
+		row.className = 'tr user-identity-row';
+		anchor.before(row);
+		fields.forEach(function(field) {
+			const label = row.insertCell();
+			label.className = 'td user-identity-label';
+			label.textContent = field[0];
+			const value = row.insertCell();
+			value.className = 'td';
+			if (fields.length === 1) value.colSpan = 3;
+			const icon = field[2] && client_identity.logo(identity.icon);
+			if (icon) value.append(icon);
+			value.append(document.createTextNode(field[1]));
+		});
+	}
+
 	function render_user_basic_info(user) {
 		if (!user) return;
 		
@@ -120,6 +246,7 @@
 		current_nickname = (user.nickname || '').trim();
 		renderNicknameView(current_nickname);
 		document.getElementById('basic_info_hostname').textContent = user.hostname || '--';
+		render_user_identity(user);
 		
 		var todayOnlineTime = user.today_online_time || 0;
 		document.getElementById('basic_info_online_time').textContent = get_display_time(todayOnlineTime);
@@ -177,7 +304,7 @@
 		}
 	}
 
-	function showNicknameToast(message, isError) {
+	function show_detail_toast(message, isError) {
 		var toastEl = document.getElementById('nickname_toast');
 		if (!toastEl) return;
 		toastEl.textContent = message;
@@ -338,7 +465,7 @@
 		var nickname = (inputEl.value || '').trim();
 		if (!validateNickname(nickname)) {
 			nickname_log('submit return: invalid nickname', nickname);
-			showNicknameToast('<%:Please enter a valid remark%>', true);
+			show_detail_toast('<%:Please enter a valid remark%>', true);
 			inputEl.focus();
 			return;
 		}
@@ -375,10 +502,10 @@
 			if (ok) {
 				current_nickname = nickname;
 				renderNicknameView(current_nickname);
-				showNicknameToast('<%:Remark updated successfully%>', false);
+				show_detail_toast('<%:Remark updated successfully%>', false);
 			} else {
 				renderNicknameView(current_nickname);
-				showNicknameToast('<%:Failed to update remark%>', true);
+				show_detail_toast('<%:Failed to update remark%>', true);
 			}
 		});
 	}
@@ -392,7 +519,7 @@
 		}
 		new XHR().get("<%=url('admin/fwx/dev_visit_time')%>/" + mac, null,
 			function (x, st) {
-				visit_time_data = st;
+				visit_time_data = Array.isArray(st) ? st : [];
 				display_app_visit_view(visit_time_data);
 			}
 		);
@@ -436,7 +563,7 @@
 		var tbody = document.getElementById('online_offline_records_tbody');
 		if (!tbody) return;
 		
-		if (!records || records.length === 0) {
+		if (!Array.isArray(records) || records.length === 0) {
 			tbody.innerHTML = '<tr class="tr"><td class="td" colspan="3" style="text-align: center;"><%:No records%></td></tr>';
 			return;
 		}
@@ -491,7 +618,7 @@
 		new XHR().get("<%=url('admin/fwx/get_hourly_stats')%>/" + mac, null,
 			function (x, st) {
 				if (st && st.hourly_stats) {
-					hourlyStatsData = st.hourly_stats;
+					hourlyStatsData = Array.isArray(st.hourly_stats) ? st.hourly_stats : [];
 					if (tabTrafficStatistics && tabTrafficStatistics.classList.contains('active')) {
 						renderHourlyTrafficChart(hourlyStatsData);
 					}
@@ -1045,9 +1172,6 @@
 			},
 			tooltip: {
 				trigger: 'axis',
-				axisPointer: {
-					type: 'shadow'
-				},
 				formatter: function(params) {
 					var result = params[0].name + '<br/>';
 					for (var i = 0; i < params.length; i++) {
@@ -1056,14 +1180,14 @@
 						var value = param.value;
 						var totalBytes = value * 1024 * 1024;
 						var formatted = formatTraffic(totalBytes);
-						result += param.seriesName + ': ' + formatted + '<br/>';
+						result += param.marker + param.seriesName + ': ' + formatted + '<br/>';
 					}
 					return result;
 				}
 			},
 			legend: {
 				data: ['<%:Upstream Traffic%>', '<%:Downstream Traffic%>'],
-				top: mobileLayout ? 30 : 30,
+				top: 30,
 				textStyle: {
 					color: textColor
 				}
@@ -1072,7 +1196,7 @@
 				left: mobileLayout ? 2 : '1%',
 				right: mobileLayout ? 82 : '1%',
 				bottom: mobileLayout ? 6 : '10%',
-				top: mobileLayout ? 62 : '15%',
+				top: 68,
 				containLabel: true
 			},
 			xAxis: mobileLayout ? {
@@ -1081,39 +1205,18 @@
 				min: 0
 			} : {
 				type: 'category',
-				data: hours,
-				axisLabel: {
-					color: textColor,
-					rotate: 45,
-					interval: 0
-				},
-				axisLine: {
-					lineStyle: {
-						color: textColor
-					}
-				}
+				data: hours
 			},
 			yAxis: mobileLayout ? {
 				type: 'category',
 				data: hours,
 				inverse: true,
-				axisLabel: {
-					color: textColor,
-					interval: 0,
-					fontSize: 10,
-					margin: 7
-				},
-				axisLine: { show: false },
-				axisTick: { show: false }
+				axisLabel: { interval: 0, fontSize: 10 }
 			} : {
 			type: 'value',
 			name: '<%:Traffic%>',
 			minInterval: 1,
-			nameTextStyle: {
-				color: textColor
-			},
 			axisLabel: {
-				color: textColor,
 				formatter: function(value) {
 					if (value === 0) return '0';
 					if (value < 1) {
@@ -1132,16 +1235,6 @@
 						return Math.round(value / 1024) + 'GB';
 					}
 				}
-			},
-			axisLine: {
-				lineStyle: {
-					color: textColor
-				}
-			},
-			splitLine: {
-				lineStyle: {
-					color: 'rgba(255, 255, 255, 0.1)'
-				}
 			}
 		},
 			series: [
@@ -1152,13 +1245,9 @@
 						return value / (1024 * 1024);
 					}) : upBytes,
 					stack: mobileLayout ? null : 'traffic',
-					barWidth: mobileLayout ? 4 : 20,
+					barWidth: mobileLayout ? 4 : undefined,
 					barGap: mobileLayout ? '70%' : '30%',
-					barCategoryGap: mobileLayout ? '52%' : '20%',
-					barMaxWidth: 30,
-					itemStyle: {
-						color: '#5470c6'
-					},
+					itemStyle: { color: FwxBars.upload },
 					label: {
 						show: mobileLayout,
 						position: 'right',
@@ -1177,11 +1266,8 @@
 						return value / (1024 * 1024);
 					}) : downBytes,
 					stack: mobileLayout ? null : 'traffic',
-					barWidth: mobileLayout ? 4 : 20,
-					barMaxWidth: 30,
-					itemStyle: {
-						color: '#91cc75'
-					},
+					barWidth: mobileLayout ? 4 : undefined,
+					itemStyle: { color: FwxBars.download },
 					label: {
 						show: mobileLayout,
 						position: 'right',
@@ -1201,7 +1287,7 @@
 			return;
 		}
 		
-		hourlyTrafficChart.setOption(option);
+		FwxBars.render(hourlyTrafficChart, option, mobileLayout);
 		setTimeout(function() {
 			if (hourlyTrafficChart) {
 				hourlyTrafficChart.resize();
@@ -1212,7 +1298,7 @@
 	function renderHourlyAppsMobileList(hourlyStats) {
 		var $container = $('#hourly_apps_mobile_list').empty().show();
 		var groups = [];
-		(hourlyStats || []).slice().sort(function(a, b) { return a.hour - b.hour; }).forEach(function(stat) {
+		hourlyStats.slice().sort(function(a, b) { return a.hour - b.hour; }).forEach(function(stat) {
 			var apps = Array.isArray(stat.apps) ? stat.apps.filter(function(app) {
 				return app && app.appid > 0 && Number(app.time) > 0;
 			}).sort(function(a, b) {
@@ -1238,7 +1324,7 @@
 				var $name = $('<div>').addClass('hourly-app-name').append(createAppIconElement(app.appid, appName, 28));
 				$name.append($('<span>').attr('title', appName).text(appName));
 				var $track = $('<div>').addClass('hourly-app-track');
-				$track.append($('<span>').addClass('hourly-app-fill').css({width: percent + '%', backgroundColor: getAppColor(index)}));
+				$track.append($('<span>').addClass('hourly-app-fill').css({width: percent + '%', backgroundColor: FwxBars.color(index)}));
 				$row.append($name).append($track).append($('<span>').addClass('hourly-app-duration').text(formatTimeDuration(Number(app.time) || 0)));
 				$group.append($row);
 			});
@@ -1310,10 +1396,8 @@
 				type: 'bar',
 				stack: 'apps',
 				data: appData.data,
-				barWidth: mobileLayout ? 6 : 20,
-				barMaxWidth: 30,
 				itemStyle: {
-					color: getAppColor(k)
+					color: FwxBars.color(k)
 				}
 			});
 		}
@@ -1365,9 +1449,6 @@
 			},
 			tooltip: {
 				trigger: 'axis',
-				axisPointer: {
-					type: 'shadow'
-				},
 				formatter: function(params) {
 					var result = params[0].name + '<br/>';
 					var hasData = false;
@@ -1406,39 +1487,18 @@
 				min: 0
 			} : {
 				type: 'category',
-				data: hours,
-				axisLabel: {
-					color: textColor,
-					rotate: 45,
-					interval: 0
-				},
-				axisLine: {
-					lineStyle: {
-						color: textColor
-					}
-				}
+				data: hours
 			},
 			yAxis: mobileLayout ? {
 				type: 'category',
 				data: hours,
 				inverse: true,
-				axisLabel: {
-					color: textColor,
-					interval: 0,
-					fontSize: 10,
-					margin: 7
-				},
-				axisLine: { show: false },
-				axisTick: { show: false }
+				axisLabel: { interval: 0, fontSize: 10 }
 			} : {
 			type: 'value',
 			name: '<%:Duration%>',
 			minInterval: 60,
-			nameTextStyle: {
-				color: textColor
-			},
 			axisLabel: {
-				color: textColor,
 				formatter: function(value) {
 					if (value === 0) return '0';
 					var minutes = Math.round(value / 60);
@@ -1449,36 +1509,17 @@
 						return hours + '<%:h%>';
 					}
 				}
-			},
-			axisLine: {
-				lineStyle: {
-					color: textColor
-				}
-			},
-			splitLine: {
-				lineStyle: {
-					color: 'rgba(255, 255, 255, 0.1)'
-				}
 			}
 		},
 			series: series
 		};
 		
-		hourlyAppsChart.setOption(option);
+		FwxBars.render(hourlyAppsChart, option, mobileLayout);
 		setTimeout(function() {
 			if (hourlyAppsChart) {
 				hourlyAppsChart.resize();
 			}
 		}, 200);
-	}
-
-	function getAppColor(index) {
-		var colors = [
-			'#5470c6', '#91cc75', '#fac858', '#ee6666',
-			'#73c0de', '#3ba272', '#fc8452', '#9a60b4',
-			'#ea7ccc', '#ff9f7f', '#ffdb5c', '#c23531'
-		];
-		return colors[index % colors.length];
 	}
 
 	function formatTraffic(bytes) {
@@ -1946,6 +1987,9 @@
 						</tr>
 					</table>
 				</div>
+				<div class="basic-info-actions">
+					<button type="button" id="user-qos-open" class="cbi-button cbi-button-add" aria-haspopup="dialog" aria-controls="user-qos"><%:Speed Limit%></button>
+				</div>
 			</div>
 
 			<div id="tab-behavior-rules" class="tab-body">
@@ -2046,6 +2090,30 @@
 	</div>
 </div>
 
+<dialog id="user-qos" aria-labelledby="user-qos-title">
+	<h4 id="user-qos-title"><%:Terminal Speed Limit%></h4>
+	<div id="user-qos-mac"></div>
+	<div class="user-qos-grid">
+		<label>
+			<span><%:Upload Rate%> (KB/s)</span>
+			<input id="user-qos-upload" type="text" inputmode="numeric" maxlength="7" disabled>
+			<small><%:Equivalent%>: <b>-- Mbps</b></small>
+		</label>
+		<label>
+			<span><%:Download Rate%> (KB/s)</span>
+			<input id="user-qos-download" type="text" inputmode="numeric" maxlength="7" disabled>
+			<small><%:Equivalent%>: <b>-- Mbps</b></small>
+		</label>
+	</div>
+	<div class="user-qos-help"><%:Set both rates to 0 to remove the speed limit.%></div>
+	<div id="user-qos-status" role="status"></div>
+	<div class="user-qos-actions">
+		<button type="button" id="user-qos-cancel" class="cbi-button"><%:Cancel%></button>
+		<button type="button" id="user-qos-refresh" class="cbi-button" style="display:none"><%:Refresh%></button>
+		<button type="button" id="user-qos-save" class="cbi-button cbi-button-add" disabled><%:Save%></button>
+	</div>
+</dialog>
+
 <div id="nickname_toast" class="nickname-toast"></div>
 
 <style>
@@ -2124,6 +2192,68 @@
 	}
 	.tab-body.active {
 		display: block;
+	}
+
+	.user-identity-row .user-identity-label { font-weight: bold; }
+	.user-identity-row .td { overflow-wrap: anywhere; }
+	.user-identity-row .user-brand-logo { width: 24px; height: 24px; margin-right: 8px; }
+
+	.basic-info-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+		margin-top: 14px;
+	}
+
+	#user-qos {
+		box-sizing: border-box;
+		width: 470px;
+		max-width: calc(100vw - 32px);
+		max-height: calc(100vh - 32px);
+		margin: auto;
+		padding: 20px;
+		border: 1px solid var(--border-color-low, #e5e7eb);
+		border-radius: 10px;
+		background: var(--dialog-background, #fff);
+		color: var(--text-color-high, #333);
+		box-shadow: 0 12px 36px rgba(0, 0, 0, .18);
+	}
+
+	#user-qos::backdrop { background: rgba(0, 0, 0, .45); }
+	#user-qos h4 { margin: 0 0 4px; }
+	#user-qos-mac { margin-bottom: 16px; color: var(--text-color-medium, #6b7280); font-size: 13px; }
+	.user-qos-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 14px 18px;
+	}
+
+	.user-qos-grid input {
+		display: block;
+		box-sizing: border-box;
+		width: 100%;
+		min-width: 0;
+		margin: 6px 0 4px;
+		padding: 7px 9px;
+		border: 1px solid var(--border-color-medium, #d1d5db);
+		border-radius: 5px;
+		background: var(--background-color-high, #fff);
+		color: inherit;
+	}
+
+	.user-qos-grid small, .user-qos-help, #user-qos-status {
+		font-size: 12px;
+		font-weight: 400;
+		color: var(--text-color-medium, #6b7280);
+	}
+
+	.user-qos-help { margin-top: 10px; }
+	.user-qos-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+	#user-qos-status:not(:empty) { margin-top: 8px; overflow-wrap: anywhere; }
+	#user-qos-status.is-error { color: #d93647; }
+
+	@media (max-width: 520px) {
+		.user-qos-grid { grid-template-columns: minmax(0, 1fr); }
 	}
 
 	.pie-chart {

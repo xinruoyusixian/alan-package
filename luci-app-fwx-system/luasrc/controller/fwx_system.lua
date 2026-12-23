@@ -18,6 +18,10 @@ function api_get_system_info()
     local json = require "luci.jsonc"
     local http = require "luci.http"
     local resp = ubus_call("get_system_info", { data = {} })
+    if resp.code == 2000 and resp.data then
+        local devices = ubus_call("get_device_list", { data = {} })
+        resp.data.device_list = devices.data and devices.data.device_list or {}
+    end
     http.prepare_content("application/json")
     http.write(json.stringify(resp))
 end
@@ -51,6 +55,25 @@ function api_set_system_info()
             internet_check_interval = internet_check_interval
         }
     }
+    local dns_filter = http.formvalue("dns_filter")
+    if dns_filter ~= nil then
+        if dns_filter ~= "0" and dns_filter ~= "1" then
+            http.prepare_content("application/json")
+            http.write_json({ code = 4000 })
+            return
+        end
+        body.fwx.dns_filter = tonumber(dns_filter)
+    end
+    local raw = http.formvalue("lan_ifname_list")
+    if raw then
+        local list = json.parse(raw)
+        if type(list) ~= "table" or not raw:match("^%s*%[") or #list == 0 then
+            http.prepare_content("application/json")
+            http.write_json({ code = 4000 })
+            return
+        end
+        body.fwx.lan_ifname_list = list
+    end
     local resp = ubus_call("set_system_info", { data = body })
     http.prepare_content("application/json")
     http.write(json.stringify(resp))

@@ -1,5 +1,6 @@
 ﻿<link rel="stylesheet" href="<%=resource%>/css/common.css">
 <% local dsp=require "luci.dispatcher" -%>
+<%+user/identity%>
 
 <script type="text/javascript" src="<%=resource%>/jquery-3.7.1.min.js"></script>
 <script type="text/javascript" src="<%=resource%>/echarts.min.js?v=5.0"></script>
@@ -48,11 +49,9 @@
 		}
 
 		function update_view_mode_buttons() {
-			var $listBtn = $('#view_mode_list_btn');
-			var $cardBtn = $('#view_mode_card_btn');
-			if ($listBtn.length === 0 || $cardBtn.length === 0) return;
-			$listBtn.toggleClass('is-active', view_mode === 'list');
-			$cardBtn.toggleClass('is-active', view_mode === 'card');
+			$('.user-view-switch .view-mode-btn').each(function() {
+				$(this).attr('aria-pressed', String(this.dataset.mode === view_mode));
+			});
 		}
 
 		function apply_view_mode() {
@@ -60,7 +59,8 @@
 			var $cardWrap = $('#user_status_cards');
 			if ($tableWrap.length === 0 || $cardWrap.length === 0) return;
 			$tableWrap.css('display', view_mode === 'card' ? 'none' : 'block');
-			$cardWrap.css('display', view_mode === 'card' ? 'flex' : 'none');
+			$cardWrap.css('display', view_mode === 'card' ? 'grid' : 'none');
+			$cardWrap.closest('.user-status-content').toggleClass('is-card-view', view_mode === 'card');
 			update_view_mode_buttons();
 			update_user_list_scrollbar_state();
 		}
@@ -73,24 +73,10 @@
 		}
 
 		function bind_view_mode_events() {
-			$(document).on('click', '.view-mode-btn', function() {
+			$('.user-view-switch').on('click', '.view-mode-btn', function() {
 				var mode = $(this).data('mode');
 				switch_view_mode(mode);
 			});
-		}
-
-		function get_card_row_layout($cards) {
-			var cardWidth = 400;
-			var cardGap = 14;
-			var maxColumns = 5;
-			var availableWidth = $cards.parent().width() || $cards.width() || document.documentElement.clientWidth || cardWidth;
-			var columns = Math.floor((availableWidth + cardGap) / (cardWidth + cardGap));
-			columns = Math.max(1, Math.min(maxColumns, columns));
-			var rowWidth = columns * cardWidth + (columns - 1) * cardGap;
-			return {
-				columns: columns,
-				rowWidth: rowWidth
-			};
 		}
 
 		function applyCapabilityColumnVisibility() {
@@ -497,7 +483,7 @@
 					result.push({ id: currentId, name: normalizedName, current: true });
 				}
 				var commonCount = 0;
-				(applist || []).forEach(function(app) {
+				(Array.isArray(applist) ? applist : []).forEach(function(app) {
 					if (commonCount >= 5 || result.length >= 6 || !app) return;
 					var appId = app.id !== undefined && app.id !== null ? String(app.id).trim() : '';
 					var appName = app.name || '';
@@ -651,26 +637,125 @@
 				});
 			}
 
+		function create_user_card(mac) {
+			var $card = $(`
+				<article class="user-card">
+					<div class="user-card-head">
+						<div class="user-card-avatar"></div>
+						<div class="user-card-identity">
+							<div class="user-card-title">
+								<a class="user-card-name"></a>
+								<span class="user-card-band"></span>
+								<button type="button" class="user-card-policy"></button>
+								<span class="user-card-status"></span>
+							</div>
+							<div class="user-card-address"></div>
+						</div>
+					</div>
+					<div class="user-card-line user-card-metrics">
+						<div class="user-card-rates">
+							<span title="<%:Upload Rate%>"><b>↑</b> <span class="user-card-up"></span></span>
+							<span title="<%:Download Rate%>"><b>↓</b> <span class="user-card-down"></span></span>
+						</div>
+						<div class="user-card-usage">
+							<span title="<%:Today Traffic%>"></span>
+							<span title="<%:Today Internet Duration%>"></span>
+						</div>
+					</div>
+					<div class="user-card-line user-card-activity">
+						<div class="user-card-apps-icons" aria-label="<%:Common App%>"></div>
+						<span class="user-card-url"></span>
+					</div>
+					<div class="user-card-line user-card-footer">
+						<div class="user-card-stats">
+							<span class="user-card-signal" title="<%:Signal%>">
+								<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7a12 12 0 0 1 16 0M5 10a8 8 0 0 1 10 0M8 13a3.5 3.5 0 0 1 4 0M10 16h.1"/></svg>
+								<span></span>
+							</span>
+							<span class="user-card-session"><%:Session Count%> <b></b></span>
+						</div>
+						<div class="user-card-actions">
+							<a class="user-card-detail"><%:Detail%></a>
+							<button type="button" class="user-card-blacklist"></button>
+						</div>
+					</div>
+				</article>
+			`).attr('data-mac', mac);
+			$card.find('.user-card-name, .user-card-detail').attr('href', '<%=url("admin/fwx_user/detail")%>?mac=' + encodeURIComponent(mac));
+			$card.find('.user-card-policy').on('click', function() { showParentalControlDetail(mac); });
+			$card.find('.user-card-blacklist').on('click', function() {
+				toggleBlacklist(mac, $(this).hasClass('is-blocked') ? 1 : 0);
+			});
+			return $card;
+		}
+
+		function update_user_card($card, user, info) {
+			var mac = $card.attr('data-mac');
+			var online = Number(user.online) === 1;
+			var active = online && Number(user.active) === 1;
+			var state = active ? 'active' : (online ? 'online' : 'offline');
+			var ip = user.ip || user.ipv6 || '';
+			var address = [ip, info.name === mac ? '' : mac].filter(Boolean).join(' · ');
+			var band = String(user.band || '').trim().toLowerCase().replace(/\s*g(hz)?$/, '');
+			var frequency = {'2':'2.4G', '2.4':'2.4G', '5':'5G', '6':'6G', '60':'60G'}[band];
+			var restricted = info.policy !== 'unlimited';
+			var permission = '<%:Internet Permission%> · ' + formatPcStatus(info.policy);
+			$card.attr('data-state', state);
+			var $avatar = $card.find('.user-card-avatar');
+			if ($avatar.data('name') !== info.name || $avatar.data('icon') !== info.identity.icon) {
+				$avatar.data('name', info.name).data('icon', info.identity.icon);
+				$avatar.html(buildDeviceIconHtml(info.name, mac)).prepend(client_identity.logo(info.identity.icon));
+			}
+			$card.find('.user-card-name').text(info.name).attr('title', info.name);
+			$card.find('.user-card-address').text(address).attr('title', address);
+			$card.find('.user-card-band').text(frequency || '').prop('hidden', !online || !frequency);
+			$card.find('.user-card-policy').prop('hidden', !restricted).attr('data-policy', info.policy)
+				.attr('title', permission).text(formatPcStatus(info.policy));
+			$card.find('.user-card-status').attr('title', permission)
+				.text(active ? '<%:Active%>' : (online ? '<%:Online%>' : '<%:Offline%>'));
+
+			var usage = info.bytes > 0 || user.today_active_time > 0;
+			$card.find('.user-card-metrics').prop('hidden', !online && !usage);
+			$card.find('.user-card-rates').prop('hidden', !online);
+			$card.find('.user-card-up').text(info.up);
+			$card.find('.user-card-down').text(info.down);
+			$card.find('.user-card-usage span:first-child').text(info.traffic).prop('hidden', !usage);
+			$card.find('.user-card-usage span:last-child').text(info.duration).prop('hidden', !(user.today_active_time > 0));
+
+			var $icons = $card.find('.user-card-apps-icons');
+			var key = JSON.stringify(info.apps);
+			if ($icons.data('icons') !== key) {
+				$icons.empty().data('icons', key);
+				info.apps.forEach(function(app) { $icons.append(buildAppIconEl(app, app.current)); });
+			}
+			var url = online && user.url && user.url !== '--' ? user.url : '';
+			$card.find('.user-card-activity').prop('hidden', !info.apps.length && !url);
+			$card.find('.user-card-url').text(url).attr('title', url).prop('hidden', !url);
+			var signal = user_rssi_enable && online && Number(user.rssi) < 0;
+			$card.find('.user-card-signal').prop('hidden', !signal).find('span').html(formatRssi(user.rssi));
+			$card.find('.user-card-session').prop('hidden', !user_session_enable || !online)
+				.find('b').text(parseInt(user.session, 10) || 0);
+			$card.find('.user-card-blacklist').toggleClass('is-blocked', info.blocked)
+				.text(info.blocked ? '<%:Unblock%>' : '<%:Block%>');
+		}
+
 		function render_user_list(data) {
 			const $tb = $('#user_status_table');
 			const $cards = $('#user_status_cards');
-			const user_list = data.list;
+			const user_list = Array.isArray(data.list) ? data.list : [];
 			if (user_list && $tb.length && $cards.length) {
 				$tb.find('tr:gt(0)').remove();
-				$cards.empty();
-				var cardLayout = get_card_row_layout($cards);
-				var cardIndex = 0;
-				var $cardRow = null;
+				var previousCards = new Map();
+				$cards.children('.user-card').each(function() {
+					previousCards.set(this.dataset.mac, $(this));
+				});
 				for (var i = 0; i < user_list.length; i++) {
 					var nickname = (user_list[i].nickname || "").trim();
 					var hostname = (user_list[i].hostname || "").trim();
 					var mac = user_list[i].mac || "--";
-					var list_display_name = nickname || hostname || "--";
-					var list_full_name = list_display_name;
-					var list_truncated_name = truncateDeviceName(list_display_name, 16);
-					var card_title = nickname || hostname || mac || "--";
-					var card_identity_name = nickname || hostname || "";
-					var card_info_line = card_identity_name ? (card_identity_name + ' (' + mac + ')') : mac;
+					var identity = client_identity.read(user_list[i]);
+					var list_display_name = nickname || hostname;
+					var card_title = list_display_name || mac;
 
 					const $tr = $('<tr class="tr"></tr>');
 					if (user_list[i].online != 1) {
@@ -680,12 +765,16 @@
 						<div class="user-device-info">
 							${buildDeviceIconHtml(list_display_name, mac)}
 							<div class="user-device-text">
-								<div class="user-device-name" title="${escapeHtml(list_full_name)}">${escapeHtml(list_truncated_name)}</div>
 								<div class="user-device-mac" title="${escapeHtml(mac)}">${escapeHtml(mac)}</div>
 							</div>
 						</div>
 					</td>`);
 					$tr.append(`<td class="td">${user_list[i].ip}</td>`);
+					$tr.find('.user-device-info').prepend(client_identity.logo(identity.icon));
+					if (list_display_name) {
+						$('<div class="user-device-name">').text(truncateDeviceName(list_display_name, 16))
+							.attr('title', list_display_name).prependTo($tr.find('.user-device-text'));
+					}
 					var upRate = formatRate(user_list[i].up_rate || 0);
 					$tr.append('<td class="td"><span style="color: #60a5fa;">' + upRate + '</span></td>');
 					var downRate = formatRate(user_list[i].down_rate || 0);
@@ -758,67 +847,17 @@
 					`);
 					$tb.append($tr);
 
-					var onlineBadge = '<span class="user-card-status offline"><%:Offline%></span>';
-					if (user_list[i].online == 1) {
-						if (user_list[i].active == 1) {
-							onlineBadge = '<span class="user-card-status active"><%:Active%></span>';
-						} else {
-							onlineBadge = '<span class="user-card-status online"><%:Online%></span>';
-						}
-					}
-					var ipText = user_list[i].ip || '--';
-					var currentUrlText = current_url || '--';
-					var sessionInfo = '';
-					if (user_session_enable) {
-						var sessionNumCard = parseInt(user_list[i].session, 10);
-						var sessionDisplayCard = parseInt(user_list[i].online, 10) === 1 ? (isNaN(sessionNumCard) ? '0' : String(sessionNumCard)) : '--';
-						sessionInfo = '<div class="user-card-line"><span class="user-card-label"><%:Session Count%></span><span class="user-card-value">' + sessionDisplayCard + '</span></div>';
-					}
-					var rssiInfo = '';
-					if (user_rssi_enable) {
-						rssiInfo = '<div class="user-card-line"><span class="user-card-label"><%:Signal%></span><span class="user-card-value">' + formatRssi(user_list[i].rssi) + '</span></div>';
-					}
-					var $card = $(`
-						<div class="user-card">
-							<div class="user-card-head">
-								<div class="user-card-device">
-									${buildDeviceIconHtml(card_title, mac)}
-									<div class="user-card-title-wrap">
-										<div class="user-card-title" title="${escapeHtml(card_info_line)}">${escapeHtml(card_info_line)}</div>
-										<div class="user-card-ip" title="${escapeHtml(ipText)}">${escapeHtml(ipText)}</div>
-									</div>
-								</div>
-								${onlineBadge}
-							</div>
-							<div class="user-card-body">
-								<div class="user-card-line"><span class="user-card-label" title="&#20170;&#26085;&#19978;&#32593;&#27969;&#37327;">&#19978;&#32593;&#27969;&#37327;</span><span class="user-card-value">${totalTrafficStr}</span></div>
-								<div class="user-card-line"><span class="user-card-label" title="&#20170;&#26085;&#19978;&#32593;&#26102;&#38271;">&#19978;&#32593;&#26102;&#38271;</span><span class="user-card-value">${todayActiveTimeStr}</span></div>
-								<div class="user-card-line"><span class="user-card-label"><%:Rate%></span><span class="user-card-value user-card-rate"><span class="user-card-up">&uarr; ${upRate}</span><span class="user-card-down">&darr; ${downRate}</span></span></div>
-								${sessionInfo}
-								${rssiInfo}
-								<div class="user-card-line user-card-apps"><span class="user-card-label"><%:Common App%></span><span class="user-card-value user-card-apps-icons"></span></div>
-								<div class="user-card-line"><span class="user-card-label"><%:Visiting URL%></span><span class="user-card-value user-card-url" title="${escapeHtml(currentUrlText)}">${escapeHtml(currentUrlText)}</span></div>
-								<div class="user-card-line"><span class="user-card-label"><%:Internet Permission%></span><span class="user-card-value">${pcStatusHtml}</span></div>
-							</div>
-							<div class="user-card-actions">
-								<button type="button" class="cbi-button cbi-button-add" onclick="window.location.href='<%=url("admin/fwx_user/detail")%>?mac=' + encodeURIComponent('${user_list[i].mac}')"><%:Detail%></button>
-								<button type="button" class="${blacklistClass}" onclick="toggleBlacklist('${user_list[i].mac}', ${inBlacklist ? 1 : 0})">${blacklistText}</button>
-							</div>
-						</div>
-					`);
-					if (cardIndex % cardLayout.columns === 0) {
-						$cardRow = $('<div class="user-card-row"></div>').css('max-width', cardLayout.rowWidth + 'px');
-						$cards.append($cardRow);
-					}
-					$cardRow.append($card);
-					cardIndex++;
-					var $cardAppsEl = $card.find('.user-card-apps-icons');
-					if (displayApplist.length === 0) {
-						$cardAppsEl.text('--');
-					} else {
-						displayApplist.forEach(function(app) { $cardAppsEl.append(buildAppIconEl(app, app.current)); });
-					}
+					var $card = previousCards.get(mac) || create_user_card(mac);
+					previousCards.delete(mac);
+					update_user_card($card, user_list[i], {
+						name: card_title, identity: identity, policy: pcStatusKey, blocked: inBlacklist,
+						up: upRate, down: downRate, bytes: totalTraffic, traffic: totalTrafficStr,
+						duration: todayActiveTimeStr, apps: displayApplist
+					});
+					var currentCard = $cards[0].children[i];
+					if (currentCard !== $card[0]) $cards[0].insertBefore($card[0], currentCard || null);
 				}
+				previousCards.forEach(function($card) { $card.remove(); });
 				apply_view_mode();
 			}
 		}
@@ -889,7 +928,7 @@
 
 		function render_visit_list_table(data) {
 			const $tb = $('#visit_list_table');
-			var visit_list = data.list;
+			var visit_list = Array.isArray(data.list) ? data.list : [];
 			if (visit_list && $tb.length) {
 				$tb.find('tr:gt(0)').remove();
 				for (var i = 0; i < visit_list.length; i++) {
@@ -973,7 +1012,7 @@
 
 			new XHR().get("<%=url('admin/fwx/dev_visit_time')%>/" + mac, null,
 				function (x, st) {
-					visit_time_data = st;
+					visit_time_data = Array.isArray(st) ? st : [];
 					console.log("visit_time_data = " + visit_time_data);
 					display_app_visit_view(visit_time_data);
 				}
@@ -1210,19 +1249,26 @@
 	<div class="cbi-section cbi-tblsection">
 
 		<div class="user-view-toolbar">
-			<button type="button" id="view_mode_list_btn" class="view-mode-btn" data-mode="list" title="List Mode" aria-label="List Mode">
-				<span class="view-mode-icon view-mode-icon-list"></span>
-			</button>
-			<button type="button" id="view_mode_card_btn" class="view-mode-btn" data-mode="card" title="Card Mode" aria-label="Card Mode">
-				<span class="view-mode-icon view-mode-icon-card"></span>
-			</button>
+			<div class="user-view-switch" role="group" aria-label="<%:View mode%>">
+				<button type="button" id="view_mode_list_btn" class="view-mode-btn" data-mode="list" aria-controls="user_table_wrapper">
+					<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5h10M7 10h10M7 15h10M3 5h.3M3 10h.3M3 15h.3"/></svg>
+					<%:List%>
+				</button>
+				<button type="button" id="view_mode_card_btn" class="view-mode-btn" data-mode="card" aria-controls="user_status_cards">
+					<svg viewBox="0 0 20 20" aria-hidden="true">
+						<rect x="3" y="3" width="5.5" height="5.5" rx="1.2"/><rect x="11.5" y="3" width="5.5" height="5.5" rx="1.2"/>
+						<rect x="3" y="11.5" width="5.5" height="5.5" rx="1.2"/><rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.2"/>
+					</svg>
+					<%:Cards%>
+				</button>
+			</div>
 		</div>
 
 		<div id="user_table_wrapper" class="user-table-wrapper">
 
 		<table class="table cbi-section-table" id="user_status_table" style="table-layout: fixed; width: 100%; min-width: 1350px;">
 			<tr class="tr">
-				<th class="th" style="width: 150px;">
+				<th class="th" style="width: 184px;">
 					<%:Device Info%>
 				</th>
 				<th class="th" style="width: 100px;">
@@ -1258,7 +1304,7 @@
 					<th class="th" style="width: 55px;">
 						<%:Online Status%>
 					</th>
-					<th class="th" style="width: 220px;">
+					<th class="th" style="width: 175px;">
 						<%:Actions%>
 				</th>
 			</tr>
@@ -1508,76 +1554,66 @@
 		vertical-align: middle !important; /* 垂直居中对齐 */
 	}
 
+	.user-status-content {
+		--user-card-bg: var(--fwx-surface, var(--background-color-high, #fff));
+		--user-soft: var(--background-color-low, #f3f6fb);
+		--user-edge: var(--fwx-border, var(--border-color-low, #dfe6f0));
+		--user-muted: var(--fwx-muted, var(--text-color-medium, #596b82));
+		--user-ink: var(--fwx-text, var(--text-color-high, #1d2c44));
+		--user-accent: var(--fwx-link, var(--primary-color-high, #2869cf));
+	}
 	.user-view-toolbar {
 		display: flex;
 		justify-content: flex-end;
-		align-items: center;
-		gap: 6px;
-		margin: 0 0 10px;
+		margin-bottom: 12px;
 	}
-
-	.view-mode-btn {
-		width: 23px;
-		height: 23px;
-		border: 1px solid var(--border-color-medium, #d1d5db);
-		background: var(--background-color-high, #fff);
-		color: var(--text-color-medium, #6b7280);
-		border-radius: 6px;
-		cursor: pointer;
+	.user-view-switch {
+		display: inline-flex;
+		gap: 3px;
+		padding: 3px;
+		background: var(--user-soft);
+		border: 1px solid var(--user-edge);
+		border-radius: 11px;
+	}
+	.user-view-switch .view-mode-btn {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		transition: all 0.2s ease;
+		gap: 6px;
+		margin: 0;
+		padding: 6px 13px;
+		min-height: 32px;
+		border: 0;
+		border-radius: 8px;
+		background: transparent;
+		color: var(--user-muted);
+		box-shadow: none;
+		font-family: inherit;
+		font-size: 13px;
+		font-weight: 500;
+		line-height: 1.4;
+		cursor: pointer;
+		transition: background-color .16s, color .16s, box-shadow .16s;
 	}
-
-	.view-mode-btn:hover {
-		color: var(--text-color-high, #111827);
-		border-color: var(--border-color-high, #9ca3af);
+	.user-view-switch .view-mode-btn svg {
+		width: 17px;
+		height: 17px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.7;
+		stroke-linecap: round;
 	}
-
-	.view-mode-btn.is-active {
-		color: #1d4ed8;
-		background: rgba(59, 130, 246, 0.12);
-		border-color: rgba(59, 130, 246, 0.45);
+	.user-view-switch .view-mode-btn:hover { color: var(--user-accent); }
+	.user-view-switch .view-mode-btn[aria-pressed="true"] {
+		background: var(--user-card-bg);
+		color: var(--user-accent);
+		font-weight: 600;
+		box-shadow: 0 1px 4px rgba(24, 45, 82, .13);
 	}
-
-	.view-mode-icon {
-		position: relative;
-		display: block;
-		width: 11px;
-		height: 11px;
-	}
-
-	.view-mode-icon-list::before {
-		content: "";
-		position: absolute;
-		left: 1px;
-		top: 2px;
-		width: 9px;
-		height: 1px;
-		border-radius: 2px;
-		background: currentColor;
-		box-shadow: 0 4px 0 currentColor, 0 8px 0 currentColor;
-	}
-
-	.view-mode-icon-card::before,
-	.view-mode-icon-card::after {
-		content: "";
-		position: absolute;
-		width: 5px;
-		height: 5px;
-		border-radius: 1px;
-		background: currentColor;
-	}
-
-	.view-mode-icon-card::before {
-		left: 1px;
-		top: 1px;
-	}
-
-	.view-mode-icon-card::after {
-		right: 1px;
-		bottom: 1px;
+	.user-view-switch button:focus-visible,
+	.user-card :is(a,button):focus-visible {
+		outline: 2px solid var(--user-accent);
+		outline-offset: 2px;
 	}
 
 	.user-table-wrapper {
@@ -1642,8 +1678,9 @@
 		border-color: rgba(148, 163, 184, 0.35);
 	}
 
+	.user-brand-logo + .user-device-icon { display: none; }
 	.user-device-text {
-		min-width: 112px;
+		min-width: 0;
 		line-height: 1.35;
 	}
 
@@ -1680,111 +1717,159 @@
 	}
 
 	.user-card-grid {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 14px;
-		margin-top: 6px;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 334px), 1fr));
+		gap: 12px;
 		width: 100%;
-		margin-left: auto;
-		margin-right: auto;
-		box-sizing: border-box;
 	}
-
-	.user-card-row {
-		display: flex;
-		justify-content: flex-start;
-		gap: 14px;
-		width: 100%;
-		box-sizing: border-box;
-	}
-
 	.user-card {
-		border: 1px solid rgba(0, 0, 0, 0.12);
-		border-radius: 12px;
-		background: transparent;
-		padding: 14px;
-		box-shadow: none;
 		display: flex;
-		flex: 0 0 400px;
 		flex-direction: column;
-		gap: 10px;
-		width: 400px;
-		max-width: 400px;
+		gap: 12px;
+		min-width: 0;
+		padding: 15px 15px 7px;
 		box-sizing: border-box;
+		border: 1px solid var(--user-edge);
+		border-radius: 12px;
+		background: var(--user-card-bg);
+		color: var(--user-ink);
+		font-size: 12px;
+		line-height: 1.4;
+		font-variant-numeric: tabular-nums;
+		transition: border-color .16s, box-shadow .16s;
 	}
-
-	[data-darkmode="true"] .user-card {
-		border-color: rgba(255, 255, 255, 0.15);
+	.user-card:hover, .user-card:focus-within {
+		border-color: var(--fwx-outline, #a3b9d4);
+		box-shadow: 0 3px 12px #1939630a;
 	}
-
-	.user-card-head {
-		display: flex;
-		justify-content: space-between;
-		align-items: flex-start;
-		gap: 10px;
-	}
-
-	.user-card-device {
+	.user-card [hidden] { display: none !important; }
+	.user-card-head, .user-card-title, .user-card-line, .user-card-rates,
+	.user-card-usage, .user-card-apps-icons, .user-card-stats, .user-card-actions {
 		display: flex;
 		align-items: center;
-		gap: 8px;
 		min-width: 0;
 	}
-
-	.user-card-title-wrap {
+	.user-card-head { gap: 10px; }
+	.user-card-avatar { display: flex; flex: none; }
+	.user-card-avatar .user-device-icon {
+		width: 40px;
+		height: 40px;
+		flex-basis: 40px;
+		border: none;
+		border-radius: 10px;
+		font-size: 16px;
+	}
+	.user-card-identity { flex: 1; min-width: 0; }
+	.user-card-title { gap: 6px; }
+	.user-card-name, .user-card-address, .user-card-url {
 		min-width: 0;
-	}
-
-	.user-card-title {
-		font-weight: 700;
-		font-size: 15px;
-		color: var(--text-color-high, #111827);
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-
-	.user-card-subtitle {
-		margin-top: 4px;
-		font-size: 12px;
-		color: var(--text-color-medium, #6b7280);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.user-card-ip {
-		margin-top: 2px;
-		font-size: 12px;
-		color: var(--text-color-medium, #6b7280);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.user-card-status {
-		padding: 2px 8px;
-		border-radius: 999px;
-		font-size: 12px;
+	.user-card-title a.user-card-name {
+		font-size: 14px;
 		font-weight: 600;
-		flex-shrink: 0;
+		color: var(--user-ink);
+		text-decoration: none;
 	}
-
-	.user-card-status.online {
-		color: #22c55e;
-		background: rgba(34, 197, 94, 0.18);
+	.user-card-title a.user-card-name:hover { color: var(--user-accent); }
+	.user-card-address { margin-top: 4px; color: var(--user-muted); font-size: 11.5px; }
+	.user-card-band {
+		flex: none;
+		padding: 1px 4px;
+		border: 1px solid var(--user-edge);
+		border-radius: 4px;
+		color: var(--user-muted);
+		font-size: 10px;
+		line-height: 1.2;
 	}
-
-	.user-card-status.active {
-		color: var(--primary-color-high, #1976d2);
-		background: rgba(25, 118, 210, 0.16);
+	.user-card button, .user-card-actions a {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		width: auto;
+		height: auto;
+		min-width: 0;
+		min-height: 0;
+		margin: 0;
+		padding: 0;
+		background: none;
+		color: inherit;
+		border: 0;
+		box-shadow: none;
+		font: inherit;
+		text-decoration: none;
+		text-shadow: none;
+		cursor: pointer;
 	}
-
-	.user-card-status.offline {
-		color: #6b7280;
-		background: rgba(148, 163, 184, 0.22);
+	.user-card-status, .user-card button.user-card-policy {
+		flex: none;
+		padding: 3px 7px;
+		border-radius: 99px;
+		font-size: 11px;
+		font-weight: 600;
+		line-height: 1.35;
+		white-space: nowrap;
 	}
+	.user-card-status { margin-left: auto; color: var(--user-muted); background: var(--user-soft); }
+	.user-card[data-state="online"] .user-card-status { color: var(--user-accent); background: #3984ee1a; }
+	.user-card[data-state="active"] .user-card-status { color: #128451; background: #22c55e1a; }
+	.user-card[data-state="offline"] .user-card-avatar { filter: saturate(.45); }
+	.user-card button.user-card-policy { margin-left: auto; color: var(--fwx-pending, #99530b); background: #ff950020; }
+	.user-card button.user-card-policy[data-policy="mac_blocked"] { color: #d93647; background: #ff3b301c; }
+	.user-card button.user-card-policy:not([hidden]) + .user-card-status { margin-left: 0; }
+	.user-card button.user-card-policy:hover { text-decoration: underline; }
+	.user-card-line { justify-content: space-between; gap: 6px 10px; flex-wrap: wrap; }
+	.user-card-rates { flex-wrap: wrap; gap: 4px 12px; font-weight: 500; }
+	.user-card-rates > span, .user-card-usage > span { white-space: nowrap; }
+	.user-card-rates b { color: #00a8ae; font-size: 14px; }
+	.user-card-rates span + span b { color: #4098ed; }
+	.user-card-usage { margin-left: auto; gap: 6px; flex-wrap: wrap; }
+	.user-card-usage > span {
+		padding: 3px 6px;
+		border-radius: 5px;
+		background: var(--user-soft);
+		font-size: 11px;
+		color: var(--user-muted);
+	}
+	.user-card-activity { flex-wrap: nowrap; }
+	.user-card-apps-icons { flex: none; max-width: 100%; flex-wrap: wrap; gap: 5px; }
+	.user-card-apps-icons .user-app-icon-wrap {
+		width: 24px !important;
+		height: 24px !important;
+		margin: 0 !important;
+	}
+	.user-card-apps-icons .user-app-icon-current::before {
+		width: 8px;
+		height: 8px;
+		left: -2px;
+		right: auto;
+		border: 1.5px solid var(--user-card-bg);
+	}
+	.user-card-apps-icons .user-app-icon-img { margin: 0 !important; }
+	.user-card-url { flex: 1; color: var(--user-muted); text-align: right; font-size: 11.5px; }
+	.user-card-footer { margin-top: auto; padding-top: 6px; border-top: 1px solid var(--user-edge); }
+	.user-card-stats { gap: 4px 10px; flex-wrap: wrap; font-size: 11px; color: var(--user-muted); }
+	.user-card-stats:has(> [hidden] + [hidden]) { display: none; }
+	.user-card-session b { font-weight: 600; }
+	.user-card-signal { display: inline-flex; align-items: center; gap: 3px; }
+	.user-card-signal svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+	.user-card-actions { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; gap: 2px; }
+	.user-card-actions :is(button,a) {
+		border-radius: 6px;
+		color: var(--user-muted);
+		padding: 7px 8px;
+		white-space: nowrap;
+		font-weight: 500;
+	}
+	.user-card-actions a.user-card-detail, .user-card-actions button.is-blocked { color: var(--user-accent); }
+	.user-card-actions button.user-card-blacklist:not(.is-blocked) { color: #d93647; }
+	.user-card-actions :is(button,a):hover { background: var(--user-soft); text-decoration: none; }
+	[data-darkmode="true"] .user-card[data-state="active"] .user-card-status { color: #52d696; }
+	[data-darkmode="true"] .user-card button.user-card-policy[data-policy="mac_blocked"],
+	[data-darkmode="true"] .user-card-actions button.user-card-blacklist:not(.is-blocked) { color: #ff818c; }
 
 	.user-status-label {
 		font-size: 12px;
@@ -1804,82 +1889,6 @@
 		color: #6b7280;
 	}
 
-	.user-card-body {
-		display: flex;
-		flex-direction: column;
-		gap: 7px;
-	}
-
-	.user-card-line {
-		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: 12px;
-	}
-
-	.user-card-label {
-		flex-shrink: 0;
-		font-size: 12px;
-		color: var(--text-color-medium, #6b7280);
-	}
-
-	.user-card-value {
-		text-align: right;
-		word-break: break-all;
-		color: var(--text-color-high, #111827);
-	}
-
-	.user-card-up {
-		color: #2563eb;
-		font-weight: 600;
-	}
-
-	.user-card-down {
-		color: #16a34a;
-		font-weight: 600;
-	}
-
-	.user-card-rate {
-		display: inline-flex;
-		align-items: center;
-		justify-content: flex-end;
-		gap: 8px;
-		white-space: nowrap;
-	}
-
-	.user-card-apps .user-card-value .user-app-icon-wrap {
-		margin-left: 0;
-		margin-right: 0 !important;
-	}
-
-	.user-card-apps .user-card-value .user-app-icon-wrap + .user-app-icon-wrap {
-		margin-left: 4px;
-	}
-
-	.user-card-apps .user-card-value .user-app-icon-img {
-		margin: 0 !important;
-		border-radius: 5px;
-	}
-
-	.user-card-empty {
-		color: var(--text-color-medium, #9ca3af);
-	}
-
-	.user-card-url {
-		max-width: 220px;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		display: inline-block;
-	}
-
-	.user-card-actions {
-		display: flex;
-		justify-content: flex-end;
-		gap: 8px;
-		margin-top: 2px;
-	}
-
 	.user-block-btn {
 		background: #ef4444 !important;
 		border-color: #dc2626 !important;
@@ -1893,9 +1902,7 @@
 	}
 
 	@media (max-width: 768px) {
-		.user-view-toolbar {
-			justify-content: flex-start;
-		}
+		.user-view-switch .view-mode-btn { min-height: 36px; }
 
 		.user-table-wrapper {
 			min-width: 100%;
@@ -1937,46 +1944,17 @@
 			overflow: visible !important;
 		}
 
-		.user-card-grid {
-			display: flex;
-		}
-
-		.user-card-row {
-			max-width: none !important;
-		}
-
-		.user-card {
-			flex-basis: 100%;
-			max-width: none;
-			width: 100%;
-			box-sizing: border-box;
-			padding: 12px;
-		}
-
-		.user-card-url {
-			max-width: 100%;
-		}
+		.user-status-content.is-card-view { padding-right: 0 !important; }
+		.user-card-grid { gap: 8px; grid-template-columns: minmax(0, 1fr); }
+		.user-card { padding: 12px 13px 6px; gap: 10px; border-radius: 9px; }
+		.user-card-actions :is(button,a) { min-height: 36px; }
 	}
 
-	@media (max-width: 480px) {
-		.user-card-line {
-			flex-wrap: nowrap;
-			align-items: center;
-			gap: 6px;
-		}
-
-		.user-card-label {
-			max-width: 46%;
-			white-space: nowrap;
-			overflow: hidden;
-			text-overflow: ellipsis;
-		}
-
-		.user-card-value {
-			flex: 1 1 auto;
-			min-width: 0;
-			text-align: right;
-		}
+	@media (max-width: 400px) {
+		.user-card-title { gap: 4px; flex-wrap: wrap; }
+		.user-card-name { max-width: 100%; }
+		.user-card-address { white-space: normal; overflow-wrap: anywhere; }
+		.user-card-actions :is(button,a) { padding-inline: 6px; }
 	}
 
 </style>

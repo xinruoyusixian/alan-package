@@ -121,6 +121,15 @@ msgstr "运行时间"
 msgid "Running Status"
 msgstr "运行状态"
 
+msgid "Core"
+msgstr "核"
+
+msgid "Cores"
+msgstr "核"
+
+msgid "1 min load"
+msgstr "负载"
+
 msgid "Memory"
 msgstr "内存"
 

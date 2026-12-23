@@ -277,6 +277,14 @@ function validateNetmask(mask) {
     return /^1+0*$/.test(binary);
 }
 
+// Lua can encode an empty list as {}. Keep malformed responses distinct from empty lists.
+function normalizeLuciList(value) {
+    if (Array.isArray(value)) return value;
+    if (value && typeof value === 'object' && Object.keys(value).length === 0) return [];
+    return null;
+}
+
+window.normalizeLuciList = normalizeLuciList;
 window.showCommonModal = showCommonModal;
 window.showSuccess = showSuccess;
 window.showWarning = showWarning;

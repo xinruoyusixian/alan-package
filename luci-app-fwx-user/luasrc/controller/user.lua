@@ -25,6 +25,8 @@ function index()
 	entry({"admin", "fwx", "get_user_basic_info"}, call("get_user_basic_info"), nil).leaf = true
 	entry({"admin", "fwx", "get_online_offline_records"}, call("get_online_offline_records"), nil).leaf = true
 	entry({"admin", "fwx", "get_user_parental_control_rules"}, call("get_user_parental_control_rules"), nil).leaf = true
+	entry({"admin", "fwx", "get_qos_user_limit"}, call("get_qos_user_limit"), nil).leaf = true
+	entry({"admin", "fwx", "set_qos_user_limit"}, call("set_qos_user_limit"), nil).leaf = true
 end
 
 function get_hostname_by_mac(dst_mac)
@@ -73,6 +75,31 @@ function call_fwx_common(api, data)
 	req_obj.api = api
 	req_obj.data = data or {}
 	return utl.ubus("fwx", "common", req_obj)
+end
+
+local function call_qosd_common(api, data)
+	return utl.ubus("qosd", "common", { api = api, data = data or {} }) or {
+		code = 4000,
+		data = { message = "qosd is unavailable" }
+	}
+end
+
+local function write_qos_json(response)
+	local json = require "luci.jsonc"
+	luci.http.prepare_content("application/json")
+	luci.http.write(json.stringify(response))
+end
+
+function get_qos_user_limit()
+	write_qos_json(call_qosd_common("get_qos_user_limit", {
+		mac = luci.http.formvalue("mac") or ""
+	}))
+end
+
+function set_qos_user_limit()
+	local json = require "luci.jsonc"
+	local data = json.parse(luci.http.formvalue("data") or "{}") or {}
+	write_qos_json(call_qosd_common("set_qos_user_limit", data))
 end
 
 function user_status()

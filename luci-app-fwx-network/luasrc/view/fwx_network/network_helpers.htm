@@ -1,0 +1,103 @@
+    const base = '<%=url("admin/fwx_network")%>/';
+    const token = <%=require("luci.jsonc").stringify(luci.dispatcher.context.authtoken or "")%>;
+    const by_id = name => document.getElementById('ni-' + name);
+    const dialog = by_id('dialog'), content = by_id('content'), next = by_id('next');
+    const list = value => Array.isArray(value) ? value : [];
+
+    function el(tag, cls, text) {
+        const node = document.createElement(tag);
+        if (cls) node.className = cls;
+        if (text != null) node.textContent = text;
+        return node;
+    }
+
+    function button(text, cls, action) {
+        const b = el('button', cls, text);
+        b.type = 'button';
+        b.onclick = action;
+        return b;
+    }
+
+    async function rpc(api, body, write, signal) {
+        const params = new URLSearchParams({data:JSON.stringify(body || {})});
+        const options = {cache:'no-store', signal};
+        if (write) {
+            params.set('token', token);
+            options.method = 'POST';
+            options.body = params;
+        }
+        let result;
+        try {
+            const response = await fetch(base + api + (write ? '' : '?' + params.toString()), options);
+            if (!response.ok) throw Error();
+            result = await response.json();
+        } catch (e) {
+            throw Error(write ? '<%:Connection interrupted. Check the configuration before trying again.%>' : errors.load_failed);
+        }
+        if (!result || (result.code !== 2000 && result.code !== 0)) {
+            const err = Error(errors[result && result.message] || (write ? errors.save_failed : errors.load_failed));
+            err.code = result && result.message;
+            err.data = result && result.data;
+            throw err;
+        }
+        return result.data;
+    }
+
+    function show_error(message) {
+        showCommonModal(message, 3000, 'error');
+    }
+
+    function show_save_result(warning) {
+        if (warning) show_error(warning);
+        else showCommonModal('<%:Saved successfully%>', 2000, 'success');
+    }
+
+    function note(text, warning) {
+        content.append(el('div',warning ? 'ni-warning' : 'ni-note',text));
+    }
+
+    function summary(label, text) {
+        const row = el('div','ni-summary');
+        row.append(el('span','',label), el('span','',text || '—'));
+        content.append(row);
+        return row.lastElementChild;
+    }
+
+    function control(title, key, choices, placeholder) {
+        const label = el('label','ni-field');
+        const input = el(choices ? 'select' : 'input');
+        if (choices) {
+            choices.forEach(([value, text, disabled]) => {
+                const opt = new Option(text, value);
+                opt.disabled = !!disabled;
+                input.add(opt);
+            });
+        } else {
+            input.type = key === 'password' ? 'password' : 'text';
+            input.autocomplete = key === 'password' ? 'new-password' : 'off';
+            input.placeholder = placeholder || '';
+            input.maxLength = key === 'name' ? 15 : key === 'dns' ? 2048 : 256;
+            input.spellcheck = false;
+            if (['ipaddr','netmask','gateway'].includes(key)) input.inputMode = 'decimal';
+        }
+        input.value = draft[key] || '';
+        input.oninput = () => {
+            draft[key] = input.value;
+            by_id('error').textContent = '';
+        };
+        if (choices) input.onchange = input.oninput;
+        label.append(el('span','',title),input);
+        content.append(label);
+        return input;
+    }
+
+    function choice(title, detail, checked, change) {
+        const label = el('label','ni-choice'), box = el('input');
+        box.type = 'checkbox';
+        box.checked = checked;
+        box.onchange = () => change(box.checked);
+        label.append(box, el('strong','',title));
+        if (detail) label.append(el('span','ni-note',detail));
+        content.append(label);
+        return label;
+    }

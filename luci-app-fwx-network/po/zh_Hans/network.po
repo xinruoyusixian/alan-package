@@ -8,20 +8,8 @@ msgstr "LAN"
 msgid "WAN"
 msgstr "WAN"
 
-msgid "LAN Setting"
-msgstr "LAN设置"
-
-msgid "WAN Setting"
-msgstr "WAN设置"
-
 msgid "Work Mode"
 msgstr "工作模式"
-
-msgid "LAN Settings"
-msgstr "LAN 设置"
-
-msgid "Configure default LAN interface"
-msgstr "配置默认LAN接口"
 
 msgid "Protocol"
 msgstr "协议"
@@ -35,14 +23,8 @@ msgstr "子网掩码"
 msgid "Gateway"
 msgstr "网关"
 
-msgid "DHCP Server"
-msgstr "DHCP服务器"
-
 msgid "Enable DHCP"
 msgstr "启用DHCP"
-
-msgid "Start IP Offset"
-msgstr "起始地址"
 
 msgid "Pool Size"
 msgstr "地址池大小"
@@ -53,74 +35,11 @@ msgstr "租约时间（分钟）"
 msgid "Lease Time"
 msgstr "租约时间"
 
-msgid "Static"
-msgstr "手动设置"
-
-msgid "DHCP"
-msgstr "自动获取"
-
-msgid "10 minutes"
-msgstr "10分钟"
-
-msgid "15 minutes"
-msgstr "15分钟"
-
-msgid "30 minutes"
-msgstr "30分钟"
-
-msgid "45 minutes"
-msgstr "45分钟"
-
-msgid "1 hour"
-msgstr "1小时"
-
-msgid "2 hours"
-msgstr "2小时"
-
-msgid "3 hours"
-msgstr "3小时"
-
-msgid "4 hours"
-msgstr "4小时"
-
-msgid "5 hours"
-msgstr "5小时"
-
-msgid "6 hours"
-msgstr "6小时"
-
-msgid "8 hours"
-msgstr "8小时"
-
-msgid "12 hours"
-msgstr "12小时"
-
-msgid "1 day"
-msgstr "1天"
-
-msgid "2 days"
-msgstr "2天"
-
-msgid "3 days"
-msgstr "3天"
-
-msgid "7 days"
-msgstr "7天"
-
-msgid "Invalid IP address"
-msgstr "无效的IP地址"
-
-msgid "Invalid netmask"
-msgstr "无效的子网掩码"
-
 msgid "Invalid gateway"
 msgstr "无效的网关"
 
 msgid "Invalid DNS address"
 msgstr "无效的DNS地址"
-
-msgid "DNS1 must be set before DNS2"
-msgstr "必须先设置DNS1才能设置DNS2"
 
 msgid "PPPoE"
 msgstr "宽带拨号(PPPoE)"
@@ -130,12 +49,6 @@ msgstr "用户名"
 
 msgid "Password"
 msgstr "密码"
-
-msgid "Username is required"
-msgstr "用户名不能为空"
-
-msgid "Password is required"
-msgstr "密码不能为空"
 
 msgid "Gateway Mode"
 msgstr "网关模式"
@@ -161,24 +74,6 @@ msgstr "保存成功"
 msgid "Save failed"
 msgstr "保存失败"
 
-msgid "Updating LAN interface settings"
-msgstr "正在修改LAN口信息"
-
-msgid "This will take approximately 1 minute. Please access the management interface using the new IP address."
-msgstr "大约需要1分钟，请通过新的IP访问管理界面"
-
-msgid "WAN Settings"
-msgstr "WAN设置"
-
-msgid "Configure default WAN interface"
-msgstr "配置默认WAN接口"
-
-msgid "Are you sure you want to modify the LAN interface configuration?"
-msgstr "确定要修改lan口配置吗？"
-
-msgid "This will cause network disconnection."
-msgstr "修改后将会导致网络断开"
-
 msgid "Work Mode"
 msgstr "工作模式"
 
@@ -194,3 +89,686 @@ msgstr "旁路模式无法统计下行流量，因为流量是通过网关直接
 msgid "In bypass mode, it is recommended to disable IPv6 on terminals to prevent terminals from forwarding directly to the main router through IPv6."
 msgstr "旁路模式下建议关闭终端的IPv6，防止终端走IPv6直接转发到主路由。"
 
+msgid "Interface Management"
+msgstr "接口管理"
+
+msgid "Manage network interfaces and view their connection status."
+msgstr "管理网络接口，查看各接口的连接状态。"
+
+msgid "Add interface"
+msgstr "添加接口"
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "Back"
+msgstr "上一步"
+
+msgid "Connected"
+msgstr "已连接"
+
+msgid "Disconnected"
+msgstr "未连接"
+
+msgid "Connecting"
+msgstr "连接中"
+
+msgid "Unknown"
+msgstr "未知"
+
+msgid "Static address"
+msgstr "静态地址"
+
+msgid "Unmanaged"
+msgstr "不配置协议"
+
+msgid "Invalid settings"
+msgstr "设置参数有误"
+
+msgid "Use 1 to 15 letters, digits or underscores. The name loopback is reserved."
+msgstr "名称限 1 至 15 个英文字母、数字或下划线，不能使用 loopback。"
+
+msgid "This interface name is already in use."
+msgstr "此接口名称已存在。"
+
+msgid "Multiple firewall zones have this name. Resolve the duplicates in the firewall settings."
+msgstr "存在多个同名防火墙区域，请先在防火墙设置中处理重复区域。"
+
+msgid "The selected zone is unavailable. Refresh the list and try again."
+msgstr "所选区域不可用，请刷新列表后重试。"
+
+msgid "Select an existing device outside a bridge."
+msgstr "请选择已有的网桥或独立设备，不能直接选择网桥成员。"
+
+msgid "Select a protocol."
+msgstr "请选择协议。"
+
+msgid "Check the IPv4 address and netmask."
+msgstr "请检查 IPv4 地址和子网掩码。"
+
+msgid "Enter your PPPoE username and password."
+msgstr "请输入 PPPoE 账号和密码。"
+
+msgid "Use advanced mode to change the protocol of a multi-address interface."
+msgstr "多地址接口请在高级模式下切换协议。"
+
+msgid "This interface is read-only."
+msgstr "此接口仅供查看。"
+
+msgid "Interface not found"
+msgstr "接口不存在"
+
+msgid "Saving failed. Check the network and firewall configuration before retrying."
+msgstr "保存失败，请检查网络及防火墙配置后再试。"
+
+msgid "Settings saved, but a service failed to reload. Check the router before retrying."
+msgstr "配置已保存，但服务重载失败，请检查路由器后再试。"
+
+msgid "Connection interrupted. Check the interface list before trying again."
+msgstr "连接已中断，请先核对接口列表，确认配置是否已生效。"
+
+msgid "No interfaces configured"
+msgstr "暂无网络接口"
+
+msgid "Interface"
+msgstr "接口"
+
+msgid "Device"
+msgstr "设备"
+
+msgid "Status"
+msgstr "状态"
+
+msgid "Actions"
+msgstr "操作"
+
+msgid "Edit"
+msgstr "编辑"
+
+msgid "Delete"
+msgstr "删除"
+
+msgid "View"
+msgstr "查看"
+
+msgid "Connect trusted local devices"
+msgstr "连接可信的内网终端"
+
+msgid "Connect to an upstream network"
+msgstr "连接上级网络"
+
+msgid "Select a device"
+msgstr "请选择网络设备"
+
+msgid "Member of"
+msgstr "所属网桥"
+
+msgid "Used by"
+msgstr "使用中的接口"
+
+msgid "Current device"
+msgstr "当前设备"
+
+msgid "Additional addresses will be retained"
+msgstr "将保留以下附加地址"
+
+msgid "Optional"
+msgstr "选填"
+
+msgid "Optional, separate addresses with spaces"
+msgstr "选填，多个地址用空格分隔"
+
+msgid "Leave blank to keep the current password"
+msgstr "留空保留原密码"
+
+msgid "The upstream DHCP server assigns the IPv4 address."
+msgstr "由上级DHCP服务器自动分配 IPv4 地址。"
+
+msgid "Allow these zones to use this uplink"
+msgstr "允许以下区域使用该接口上网"
+
+msgid "Allow access to these zones"
+msgstr "允许该接口访问以下区域"
+
+msgid "No firewall zones available"
+msgstr "暂无可选的防火墙区域"
+
+msgid "Existing firewall zone"
+msgstr "沿用防火墙区域"
+
+msgid "The existing zone will be reused. Only missing settings will be filled from the template. No firewall or forwarding rules will be added."
+msgstr "将沿用同名防火墙区域，按模板补齐缺失的设置，保留已有配置，不新增防火墙规则或区域转发。"
+
+msgid "New firewall zone"
+msgstr "新建防火墙区域"
+
+msgid "Forwarding"
+msgstr "区域转发"
+
+msgid "No new forwarding"
+msgstr "不新增跨区域转发"
+
+msgid "A firewall zone will be created automatically."
+msgstr "系统将自动创建同名防火墙区域。"
+
+msgid "Firewall zones"
+msgstr "所属防火墙区域"
+
+msgid "Runtime device"
+msgstr "运行设备"
+
+msgid "Associated DHCP settings and routes will be removed. The firewall zone will be kept for reuse."
+msgstr "将清理关联的 DHCP 配置和路由。防火墙区域会保留，重建同名接口时可继续使用。"
+
+msgid "Changes take effect immediately and may disconnect this session. There is no automatic rollback."
+msgstr "配置将立即生效，可能导致当前连接中断，且不会自动回滚。"
+
+msgid "Choose a template"
+msgstr "选择接口模板"
+
+msgid "Name and device"
+msgstr "名称与设备"
+
+msgid "Protocol settings"
+msgstr "协议设置"
+
+msgid "Forwarding settings"
+msgstr "转发设置"
+
+msgid "Confirm creation"
+msgstr "确认创建"
+
+msgid "Confirm changes"
+msgstr "确认修改"
+
+msgid "Edit interface"
+msgstr "编辑接口"
+
+msgid "Delete interface"
+msgstr "删除接口"
+
+msgid "Interface details"
+msgstr "接口详情"
+
+msgid "Next"
+msgstr "下一步"
+
+msgid "Close"
+msgstr "关闭"
+
+msgid "Create and apply"
+msgstr "创建并生效"
+
+msgid "Save and apply"
+msgstr "保存并生效"
+
+msgid "Interface name"
+msgstr "接口名称"
+
+msgid "Device Management"
+msgstr "设备管理"
+
+msgid "Manage network devices and view their status and usage."
+msgstr "管理网络设备，查看设备状态及占用情况。"
+
+msgid "Add device"
+msgstr "添加设备"
+
+msgid "Start with a letter or digit. Use up to 15 letters, digits, dots, underscores or hyphens."
+msgstr "名称以字母或数字开头，限 15 个字符，可包含英文字母、数字、点、下划线和连字符。"
+
+msgid "This device name is already in use."
+msgstr "设备名称已被使用。"
+
+msgid "Device not found. Refresh the list."
+msgstr "设备不存在，请刷新列表。"
+
+msgid "This device is read-only."
+msgstr "此设备仅供查看。"
+
+msgid "Invalid device type."
+msgstr "设备类型无效。"
+
+msgid "Check the bridge members."
+msgstr "请检查网桥成员。"
+
+msgid "A selected port is already in use or unavailable. Refresh the list."
+msgstr "所选端口已被占用或不可用，请刷新列表。"
+
+msgid "Remove the device references before deleting it."
+msgstr "请先解除上方列出的设备引用，再删除此设备。"
+
+msgid "Select an available parent device."
+msgstr "请选择可用的父设备。"
+
+msgid "Enter a VLAN ID from 1 to 4094."
+msgstr "VLAN ID 请输入 1 至 4094 的整数。"
+
+msgid "This VLAN ID is already configured on the selected parent device."
+msgstr "该父设备已配置相同的 VLAN ID。"
+
+msgid "A device cannot depend on itself."
+msgstr "设备不能直接或间接依赖自身。"
+
+msgid "Bridge"
+msgstr "网桥"
+
+msgid "Network device"
+msgstr "网络设备"
+
+msgid "Bridge device"
+msgstr "网桥设备"
+
+msgid "Aggregation device"
+msgstr "聚合设备"
+
+msgid "Tunnel device"
+msgstr "隧道设备"
+
+msgid "Virtual Ethernet"
+msgstr "虚拟以太网"
+
+msgid "Virtual Routing and Forwarding (VRF)"
+msgstr "虚拟路由和转发（VRF）"
+
+msgid "Child devices"
+msgstr "子设备"
+
+msgid "No members"
+msgstr "暂无成员"
+
+msgid "No network devices found"
+msgstr "未找到网络设备"
+
+msgid "Type"
+msgstr "类型"
+
+msgid "MAC address"
+msgstr "MAC 地址"
+
+msgid "Bridge members"
+msgstr "网桥成员"
+
+msgid "Select one or more ports, or leave the bridge empty for now."
+msgstr "可以勾选多个端口，也可以先创建空网桥。"
+
+msgid "Bridge VLAN filtering is configured. Review port membership in advanced mode."
+msgstr "此网桥已配置 VLAN 过滤，请在高级模式中核对端口归属。"
+
+msgid "Parent device"
+msgstr "父设备"
+
+msgid "The device name stays unchanged when you edit the VLAN ID."
+msgstr "修改 VLAN ID 时，设备名称保持不变。"
+
+msgid "Device name"
+msgstr "设备名称"
+
+msgid "Device details"
+msgstr "设备详情"
+
+msgid "Delete device"
+msgstr "删除设备"
+
+msgid "Edit device"
+msgstr "编辑设备"
+
+msgid "Connection interrupted. Check the configuration before trying again."
+msgstr "连接已中断，请先检查配置是否生效。"
+
+msgid "Changes take effect immediately and may disconnect this session."
+msgstr "配置将立即生效，可能导致当前连接中断。"
+
+msgid "Network is restarting, please wait."
+msgstr "网络正在重启，请稍后"
+
+msgid "{seconds}s remaining"
+msgstr "剩余{seconds}秒"
+
+msgid "Please log in using the new IP address."
+msgstr "请使用新的IP地址登录"
+
+msgid "Check the new LAN IP address and log in again."
+msgstr "请确认LAN接口获取的新IP地址后重新登录。"
+
+msgid "Interface status"
+msgstr "接口状态"
+
+msgid "Alias of"
+msgstr "别名所属接口"
+
+msgid "Link-local"
+msgstr "链路本地"
+
+msgid "Uptime"
+msgstr "运行时长"
+
+msgid "Default gateway"
+msgstr "默认网关"
+
+msgid "Interface errors"
+msgstr "接口错误"
+
+msgid "Traffic"
+msgstr "流量统计"
+
+msgid "Receive"
+msgstr "接收"
+
+msgid "Transmit"
+msgstr "发送"
+
+msgid "Receive rate"
+msgstr "接收速率"
+
+msgid "Transmit rate"
+msgstr "发送速率"
+
+msgid "Receive and transmit rates over the last 60 seconds"
+msgstr "最近60秒的接收和发送速率"
+
+msgid "Now"
+msgstr "现在"
+
+msgid "Rate"
+msgstr "实时速率"
+
+msgid "Total traffic"
+msgstr "总流量"
+
+msgid "Total packets"
+msgstr "总包数"
+
+msgid "Status update failed. Retrying..."
+msgstr "状态更新失败，正在重试…"
+
+msgid "IPv6 settings"
+msgstr "IPv6设置"
+
+msgid "Quick settings apply only to the default WAN (wan) and LAN (lan). Manage custom interfaces in advanced mode. Changing the relay master requires confirmation."
+msgstr "快捷设置仅适用于默认 WAN（wan）和 LAN（lan）接口。自建接口请在高级模式中设置。接管已有中继主接口前会提示确认。"
+
+msgid "IPv6 status"
+msgstr "IPv6 状态"
+
+msgid "Current mode"
+msgstr "当前模式"
+
+msgid "IPv6 address"
+msgstr "IPv6 地址"
+
+msgid "IPv6-PD prefix"
+msgstr "IPv6-PD 前缀"
+
+msgid "IPv6 DNS servers"
+msgstr "IPv6 DNS 服务器"
+
+msgid "RA service"
+msgstr "RA 服务"
+
+msgid "DHCPv6 service"
+msgstr "DHCPv6 服务"
+
+msgid "Assigned IPv6 prefix"
+msgstr "实际分配前缀"
+
+msgid "IPv6 mode"
+msgstr "IPv6 工作模式"
+
+msgid "Disable IPv6"
+msgstr "关闭 IPv6"
+
+msgid "Stop obtaining IPv6 on WAN and assigning IPv6 addresses on LAN."
+msgstr "停止通过 WAN 获取 IPv6，并关闭 LAN 的 IPv6 地址分配。"
+
+msgid "Router mode"
+msgstr "路由模式"
+
+msgid "Request an IPv6 prefix from the upstream router and assign addresses to LAN clients."
+msgstr "向上游请求 IPv6 前缀，为局域网终端分配地址。"
+
+msgid "Relay mode"
+msgstr "中继模式"
+
+msgid "Relay IPv6 services to LAN when the upstream router does not delegate a prefix."
+msgstr "上游未下发 IPv6 前缀时，将上游的 IPv6 服务中继到 LAN。"
+
+msgid "Confirm IPv6 changes"
+msgstr "确认修改 IPv6设置"
+
+msgid "Continue"
+msgstr "继续"
+
+msgid "Saving failed. Check the network and DHCP configuration before retrying."
+msgstr "保存失败，请先检查网络和 DHCP 配置。"
+
+msgid "IPv6 settings are unavailable in bypass mode. Configure IPv6 on the main router."
+msgstr "旁路模式下无法配置 IPv6，请在主路由器上设置。"
+
+msgid "Default WAN (wan) not found. Create it in Interface Management first."
+msgstr "未找到默认 WAN 接口（wan），请先在接口管理中创建。"
+
+msgid "Default LAN (lan) not found. Create it in Interface Management first."
+msgstr "未找到默认 LAN 接口（lan），请先在接口管理中创建。"
+
+msgid "Unable to determine the working mode. Check the network settings."
+msgstr "无法确定工作模式，请检查网络设置。"
+
+msgid "The wan6 interface cannot be linked to the default WAN. Check it in advanced mode."
+msgstr "无法确认 wan6 属于默认 WAN，请在高级模式中检查。"
+
+msgid "Multiple DHCP sections refer to the same interface. Check them in advanced mode."
+msgstr "同一接口存在多个 DHCP 配置段，请在高级模式中检查。"
+
+msgid "Configure IPv6 for this WAN protocol in advanced mode."
+msgstr "当前 WAN 协议请在高级模式中配置 IPv6。"
+
+msgid "Select a network device for WAN first."
+msgstr "请先为 WAN 选择网络设备。"
+
+msgid "IPv6 services require odhcpd. Install it in advanced mode."
+msgstr "IPv6 服务需要 odhcpd，请在高级模式中安装。"
+
+msgid "Disabled"
+msgstr "已关闭"
+
+msgid "Custom"
+msgstr "自定义"
+
+msgid "Server"
+msgstr "服务器"
+
+msgid "Relay"
+msgstr "中继"
+
+msgid "Hybrid"
+msgstr "混合"
+
+msgid "Not applicable"
+msgstr "不适用"
+
+msgid "Not obtained"
+msgstr "未获取"
+
+msgid "These interfaces share the WAN prefix and may lose public IPv6 connectivity."
+msgstr "以下接口共用 WAN 的 IPv6 前缀，切换后可能无法通过 IPv6 访问公网。"
+
+msgid "WAN will take over as relay master. These interfaces will lose their master role and may become downstream interfaces."
+msgstr "WAN 将接管中继。以下接口将取消中继主接口标记，并可能变为下游接口。"
+
+msgid "These interfaces may change their IPv6 relay upstream or lose relay service."
+msgstr "以下接口的 IPv6 中继上游可能改变，中继服务也可能中断。"
+
+msgid "Applying IPv6 settings..."
+msgstr "正在应用 IPv6设置…"
+
+msgid "A configured wan_6 interface conflicts with automatic PPPoE IPv6. Check it in advanced mode."
+msgstr "已有的 wan_6 接口与 PPPoE 自动获取 IPv6 冲突，请在高级模式中检查。"
+
+msgid "Add service"
+msgstr "添加服务"
+
+msgid "DHCP server"
+msgstr "DHCP服务器"
+
+msgid "DHCP services"
+msgstr "DHCP服务"
+
+msgid "Static assignments"
+msgstr "静态分配"
+
+msgid "Host list"
+msgstr "主机列表"
+
+msgid "Address pool"
+msgstr "地址池"
+
+msgid "DNS servers"
+msgstr "DNS 服务器"
+
+msgid "Lease remaining"
+msgstr "剩余租期"
+
+msgid "Start IP"
+msgstr "起始 IP"
+
+msgid "End IP"
+msgstr "结束 IP"
+
+msgid "Automatic"
+msgstr "自动"
+
+msgid "Separate multiple addresses with commas."
+msgstr "多个地址用逗号分隔。"
+
+msgid "Hostname"
+msgstr "主机名"
+
+msgid "Use service default"
+msgstr "跟随服务设置"
+
+msgid "Seconds"
+msgstr "秒"
+
+msgid "Minutes"
+msgstr "分钟"
+
+msgid "Hours"
+msgstr "小时"
+
+msgid "Days"
+msgstr "天"
+
+msgid "Weeks"
+msgstr "周"
+
+msgid "Unlimited"
+msgstr "永久"
+
+msgid "Saved, but dnsmasq could not reload. Check its log."
+msgstr "配置已保存，但 dnsmasq 重载失败，请检查服务日志。"
+
+msgid "Could not read DHCP leases. Check the LuCI RPC service."
+msgstr "读取 DHCP 租约失败，请检查 LuCI RPC 服务。"
+
+msgid "Enable dnsmasq to manage DHCP services."
+msgstr "请启用 dnsmasq 后再管理DHCP服务。"
+
+msgid "Another service manages DHCPv4. These settings are read-only."
+msgstr "当前由其他服务提供 DHCPv4，配置仅供查看。"
+
+msgid "Select an eligible static IPv4 interface."
+msgstr "请选择符合条件的静态 IPv4 接口。"
+
+msgid "Manage this customized DHCP service in advanced mode."
+msgstr "请在高级模式中管理此自定义DHCP服务。"
+
+msgid "Manage this static assignment in advanced mode."
+msgstr "请在高级模式中管理此静态分配。"
+
+msgid "The configuration has changed. Refresh the list and try again."
+msgstr "配置已变更，请刷新列表后重试。"
+
+msgid "Enter an ordered range of usable addresses in the interface subnet."
+msgstr "请填写接口网段内的有效地址，起始 IP 不能大于结束 IP。"
+
+msgid "The address pool includes a router address."
+msgstr "地址池不能包含路由器自身的 IP 地址。"
+
+msgid "Enter a gateway in the interface subnet and outside the address pool."
+msgstr "网关应在接口网段内，且不能位于地址池内。"
+
+msgid "Enter a lease of at least two minutes or select unlimited."
+msgstr "租约时间至少为 2 分钟，也可选择永久。"
+
+msgid "Use letters, digits, underscores and internal hyphens for the hostname."
+msgstr "主机名可用字母、数字、下划线和连字符，首尾不能为连字符。"
+
+msgid "Enter a valid unicast MAC address."
+msgstr "请输入有效的单播 MAC 地址。"
+
+msgid "Enter a usable address in a local IPv4 subnet, excluding router addresses."
+msgstr "请输入本地网段内可用的 IPv4 地址，不能使用路由器自身的地址。"
+
+msgid "This IP address is already assigned."
+msgstr "此 IP 地址已分配。"
+
+msgid "This MAC address already has a static assignment."
+msgstr "此 MAC 地址已绑定静态 IP。"
+
+msgid "No DHCP services configured"
+msgstr "暂无DHCP服务"
+
+msgid "No static assignments configured"
+msgstr "暂无静态分配"
+
+msgid "No IPv4 leases"
+msgstr "暂无 IPv4 租约"
+
+msgid "Edit service"
+msgstr "编辑服务"
+
+msgid "Delete service"
+msgstr "删除服务"
+
+msgid "Add assignment"
+msgstr "添加静态分配"
+
+msgid "Edit assignment"
+msgstr "编辑静态分配"
+
+msgid "Delete assignment"
+msgstr "删除静态分配"
+
+msgid "Expired"
+msgstr "已过期"
+
+msgid "Read-only"
+msgstr "只读"
+
+msgid "Assigned"
+msgstr "已静态分配"
+
+msgid "Assignment conflict"
+msgstr "绑定冲突"
+
+msgid "Make static"
+msgstr "转为静态"
+
+msgid "Enabled"
+msgstr "已启用"
+
+msgid "No eligible static IPv4 interfaces. Check Interface Management."
+msgstr "暂无符合条件的静态 IPv4 接口，请在接口管理中检查配置。"
+
+msgid "All eligible interfaces already have a service."
+msgstr "所有可选接口均已配置DHCP服务。"
+
+msgid "Delete this IPv4 service? IPv6 settings and static assignments will be kept."
+msgstr "确定删除此 IPv4 服务？IPv6设置和静态分配将保留。"
+
+msgid "Delete this static assignment?"
+msgstr "确定删除此静态分配？"
+
+msgid "DHCPv4 and DHCPv6 share the lease time on this interface."
+msgstr "此接口的 DHCPv4 和 DHCPv6 共用租约时间。"

@@ -10,6 +10,6 @@ LUCI_PKGARCH:=all
 LUCI_DEPENDS:=+fwxd +kmod-fwx +luci-compat +luci-app-fwx-appfilter
 PKG_NAME:=luci-app-fwx-dashboard
 PKG_VERSION:=1.0.1
-PKG_RELEASE:=1
+PKG_RELEASE:=3
 include $(TOPDIR)/feeds/luci/luci.mk
 # call BuildPackage - OpenWrt buildroot signature

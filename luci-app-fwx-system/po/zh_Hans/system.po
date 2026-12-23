@@ -8,8 +8,38 @@ msgstr "配置系统设置"
 msgid "LAN Interface"
 msgstr "LAN接口"
 
-msgid "LAN interface name for terminal detection. Default is bridge interface (br-lan). If LAN port is changed to physical interface, please modify to the corresponding name, such as eth0."
-msgstr "用于终端探测的LAN接口名称，系统默认为桥接接口(br-lan)。如果将LAN口修改为物理接口，请修改为对应的名称，例如eth0。"
+msgid "The system uses the selected LAN interfaces to determine packet direction for application filtering, traffic statistics and other features. Leave this setting unchanged unless you have created a new LAN interface."
+msgstr "系统根据所选的 LAN 接口判断报文方向，这会影响应用过滤、流量统计等功能。除非您自行新建了 LAN 接口，否则请勿修改此设置。"
+
+msgid "Add interface"
+msgstr "添加接口"
+
+msgid "Select LAN interfaces"
+msgstr "选择 LAN 接口"
+
+msgid "Enter an interface name"
+msgstr "手动输入接口名"
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "Confirm"
+msgstr "确定"
+
+msgid "Add"
+msgstr "添加"
+
+msgid "Remove"
+msgstr "移除"
+
+msgid "Select up to 16 LAN interfaces. Select VLAN interfaces separately."
+msgstr "最多选择 16 个 LAN 接口，VLAN 子接口需单独勾选。"
+
+msgid "Select at most 16 interfaces"
+msgstr "最多选择 16 个接口"
+
+msgid "Select at least one LAN interface"
+msgstr "请至少选择一个 LAN 接口"
 
 msgid "Invalid LAN interface name"
 msgstr "无效的LAN接口名称"
@@ -19,6 +49,12 @@ msgstr "TCP连接重置"
 
 msgid "Send TCP reset packets when a TCP connection is filtered."
 msgstr "TCP连接被过滤时发送重置报文。"
+
+msgid "DNS domain filtering"
+msgstr "基于 DNS 域名过滤"
+
+msgid "DNS filtering can block some apps that HTTP/HTTPS filtering cannot, but may cause a sudden increase in system connections."
+msgstr "部分应用无法通过 HTTP/HTTPS 过滤，可通过 DNS 域名过滤，但可能导致系统连接数短时激增。"
 
 msgid "Refresh"
 msgstr "刷新"

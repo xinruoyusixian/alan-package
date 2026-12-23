@@ -12,8 +12,27 @@ function index()
 	entry({"admin", "dashboard_api", "get_app_type_stats"}, call("get_app_type_stats")).leaf = true
 end
 
+-- Count online logical CPUs on the router, including systems with sparse CPU IDs.
+local function add_cpu_details(status)
+	local stat = io.open("/proc/stat", "r")
+	if stat then
+		local count = 0
+		for line in stat:lines() do
+			if not line:match("^cpu") then break end
+			if line:match("^cpu%d+%s") then count = count + 1 end
+		end
+		stat:close()
+		if count > 0 then status.cpu_cores = count end
+	end
+
+	local loadavg = io.open("/proc/loadavg", "r")
+	if loadavg then
+		status.load_1m = loadavg:read("*n")
+		loadavg:close()
+	end
+end
+
 function get_dashboard_common()
-	local json = require "luci.jsonc"
 	local utl = require "luci.util"
 	
 	luci.http.prepare_content("application/json")
@@ -26,6 +45,9 @@ function get_dashboard_common()
 	local resp_obj = utl.ubus("fwx", "common", req_obj)
 	
 	if resp_obj and resp_obj.code == 2000 and resp_obj.data then
+		if type(resp_obj.data.system_status) == "table" then
+			add_cpu_details(resp_obj.data.system_status)
+		end
 		luci.http.write_json(resp_obj.data)
 	else
 		luci.http.write_json({

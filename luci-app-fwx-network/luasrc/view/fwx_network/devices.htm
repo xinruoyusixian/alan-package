@@ -1,0 +1,412 @@
+<%+header%>
+<%+fwx_network/network_feedback%>
+<link rel="stylesheet" href="<%=resource%>/css/list_page.css?v=3">
+<%+fwx_network/network_style%>
+<section id="ni-page" class="fwx-list-page fwx-list-responsive">
+    <div class="fwx-list-toolbar">
+        <div class="fwx-list-heading">
+            <h2 class="fwx-list-title"><%:Device Management%></h2>
+            <div class="fwx-list-description"><%:Manage network devices and view their status and usage.%></div>
+        </div>
+        <div class="fwx-list-actions">
+            <button type="button" id="ni-refresh" class="cbi-button" data-action="refresh"><%:Refresh%></button>
+            <button type="button" id="ni-add" class="cbi-button cbi-button-add" data-action="add" disabled><%:Add device%></button>
+        </div>
+    </div>
+    <div class="fwx-list-card">
+        <div class="fwx-list-empty" id="ni-empty" role="status"><%:Loading...%></div>
+        <div class="fwx-list-table-wrap" id="ni-table" hidden>
+            <table class="fwx-list-table" aria-label="<%:Device Management%>">
+                <thead><tr>
+                    <th scope="col"><%:Device%></th>
+                    <th scope="col"><%:Type%></th>
+                    <th scope="col"><%:MAC address%></th>
+                    <th scope="col">MTU</th>
+                    <th scope="col"><%:Status%></th>
+                    <th scope="col"><%:Used by%></th>
+                    <th scope="col"><%:Actions%></th>
+                </tr></thead>
+                <tbody id="ni-list"></tbody>
+            </table>
+        </div>
+    </div>
+    <template class="fwx-list-row" id="ni-row">
+        <tr>
+            <td class="fwx-list-name"><button type="button" class="nd-name" title="<%:Device details%>"></button></td>
+            <td data-label="<%:Type%>"><span class="nd-type"></span></td>
+            <td data-label="<%:MAC address%>"><span class="nd-mac"></span></td>
+            <td data-label="MTU"><span class="nd-mtu"></span></td>
+            <td class="fwx-list-state"><span class="fwx-list-status"></span></td>
+            <td data-label="<%:Used by%>"><span class="nd-users"></span></td>
+            <td class="fwx-list-row-actions">
+                <div class="fwx-list-actions">
+                    <button type="button" class="cbi-button" data-action="view"><%:View%></button>
+                    <button type="button" class="cbi-button cbi-button-add" data-action="edit"><%:Edit%></button>
+                    <button type="button" class="cbi-button cbi-button-remove" data-action="delete"><%:Delete%></button>
+                </div>
+            </td>
+        </tr>
+    </template>
+    <dialog id="ni-dialog" class="fwx-list-modal-panel" aria-labelledby="ni-title">
+        <div class="fwx-list-modal-head">
+            <h3 class="fwx-list-modal-title" id="ni-title" aria-live="polite"></h3>
+            <button type="button" id="ni-close" class="fwx-list-modal-close" aria-label="<%:Close%>">&times;</button>
+        </div>
+        <div id="ni-content"></div>
+        <div id="ni-error" class="fwx-list-error" role="alert"></div>
+        <div class="fwx-list-modal-actions">
+            <button type="button" id="ni-cancel" class="cbi-button" data-action="cancel"><%:Cancel%></button>
+            <button type="button" id="ni-next" class="cbi-button cbi-button-add" data-action="save"><%:Save%></button>
+        </div>
+    </dialog>
+</section>
+<script>
+(function () {
+    'use strict';
+    <%+fwx_network/network_helpers%>
+    const errors = {
+        load_failed:'<%:Load failed%>', bad_request:'<%:Invalid settings%>',
+        bad_name:'<%:Start with a letter or digit. Use up to 15 letters, digits, dots, underscores or hyphens.%>',
+        device_exists:'<%:This device name is already in use.%>',
+        not_found:'<%:Device not found. Refresh the list.%>',
+        read_only:'<%:This device is read-only.%>', bad_type:'<%:Invalid device type.%>',
+        bad_ports:'<%:Check the bridge members.%>',
+        port_busy:'<%:A selected port is already in use or unavailable. Refresh the list.%>',
+        device_busy:'<%:Remove the device references before deleting it.%>',
+        bad_parent:'<%:Select an available parent device.%>',
+        bad_vid:'<%:Enter a VLAN ID from 1 to 4094.%>',
+        vlan_exists:'<%:This VLAN ID is already configured on the selected parent device.%>',
+        cycle:'<%:A device cannot depend on itself.%>',
+        save_failed:'<%:Save failed%>',
+        reload_failed:'<%:Settings saved, but a service failed to reload. Check the router before retrying.%>'
+    };
+    const bridge = '<%:Bridge device%>', vlan = 'VLAN (802.1q)';
+    const types = new Map([
+        ['bridge', bridge], ['8021q', vlan], ['vlan', vlan], ['8021ad', 'VLAN (802.1ad)'],
+        ['bonding', '<%:Aggregation device%>'], ['tunnel', '<%:Tunnel device%>'],
+        ['macvlan', 'MAC VLAN'], ['veth', '<%:Virtual Ethernet%>'],
+        ['vrf', '<%:Virtual Routing and Forwarding (VRF)%>']
+    ]);
+    let rows = [], mode, original, draft, busy = false, reviewing = false;
+
+    function type_text(row) {
+        return types.get(row.type) || '<%:Network device%>';
+    }
+
+    function can_edit(row) {
+        return (row.editable === true || row.editable === 1) && (row.type === 'bridge' || row.type === '8021q');
+    }
+
+    function prefix_rank(name) {
+        if (name.startsWith('eth')) return 0;
+        if (name.startsWith('lan')) return 1;
+        if (name.startsWith('phy')) return 2;
+        return 3;
+    }
+
+    function compare_devices(a, b) {
+        return Number(b.name === 'br-lan') - Number(a.name === 'br-lan') ||
+            prefix_rank(a.name) - prefix_rank(b.name) ||
+            Number(b.state === 'up') - Number(a.state === 'up') ||
+            Number(!!b.in_use) - Number(!!a.in_use) ||
+            a.name.localeCompare(b.name, undefined, {numeric:true});
+    }
+
+    function mac_address(row) {
+        return (row.macaddr || '').toUpperCase() || '—';
+    }
+
+    function state_text(row) {
+        return row.state === 'up' ? 'UP' : 'DOWN';
+    }
+
+    function references(row) {
+        const parts = [];
+        if (row.master) parts.push('<%:Member of%> ' + row.master);
+        if (list(row.users).length) parts.push('<%:Interface%> ' + row.users.join(', '));
+        if (list(row.children).length) parts.push('<%:Child devices%> ' + row.children.join(', '));
+        if (list(row.bridge_vlans).length) parts.push('VLAN ' + row.bridge_vlans.join(', '));
+        return parts.join(' · ');
+    }
+
+    function show_empty(message) {
+        by_id('table').hidden = true;
+        by_id('list').replaceChildren();
+        by_id('empty').textContent = message;
+        by_id('empty').hidden = false;
+    }
+
+    function render_list() {
+        if (!rows.length) return show_empty('<%:No network devices found%>');
+        const template = by_id('row').content;
+        const fragment = document.createDocumentFragment();
+        for (const row of rows) {
+            const line = template.firstElementChild.cloneNode(true);
+            const name = line.querySelector('.nd-name');
+            name.textContent = row.name;
+            name.onclick = () => open_device(row, 'view');
+            line.querySelector('.nd-type').textContent = type_text(row);
+            line.querySelector('.nd-mac').textContent = mac_address(row);
+            line.querySelector('.nd-mtu').textContent = row.mtu || '—';
+            line.querySelector('.nd-users').textContent = list(row.users).join(', ') || '—';
+            const state = line.querySelector('.fwx-list-status');
+            state.textContent = state_text(row);
+            state.classList.toggle('is-enabled', row.state === 'up');
+            for (const button of line.querySelectorAll('[data-action]')) {
+                const action = button.dataset.action;
+                if (action !== 'view' && !can_edit(row)) {
+                    button.disabled = true;
+                    button.title = errors.read_only;
+                } else {
+                    button.onclick = () => open_device(row, action);
+                }
+            }
+            fragment.append(line);
+        }
+        by_id('list').replaceChildren(fragment);
+        by_id('empty').hidden = true;
+        by_id('table').hidden = false;
+    }
+
+    async function refresh() {
+        if (busy) return;
+        busy = true;
+        by_id('refresh').disabled = by_id('add').disabled = true;
+        try {
+            const data = await rpc('get_network_device_list');
+            if (!data || data.list == null) throw Error(errors.load_failed);
+            rows = list(data.list).sort(compare_devices);
+            render_list();
+            by_id('add').disabled = false;
+        } catch (e) {
+            show_empty(e.message);
+            show_error(e.message);
+        } finally {
+            busy = false;
+            by_id('refresh').disabled = false;
+        }
+    }
+
+    function depends_on(row, name, seen) {
+        if (!row || !name || seen.has(row.name)) return false;
+        if (row.name === name) return true;
+        seen.add(row.name);
+        const parents = [...list(row.ports), row.ifname].filter(Boolean);
+        return parents.some(p => p === name || depends_on(rows.find(d => d.name === p), name, seen));
+    }
+
+    function form_field(title, key, choices, placeholder) {
+        const input = control(title, key, choices, placeholder);
+        input.parentElement.className = 'fwx-list-field';
+        input.className = 'fwx-list-input';
+        return input;
+    }
+
+    function bridge_fields() {
+        const group = el('div','fwx-list-field is-full');
+        group.append(el('span','','<%:Bridge members%>'),
+            el('div','ni-note','<%:Select one or more ports, or leave the bridge empty for now.%>'));
+        const grid = el('div','nd-ports');
+        const available = rows.filter(r => r.ethernet && !r.bridge && r.name !== draft.name);
+        for (const name of list(original.ports)) {
+            if (!available.some(r => r.name === name)) available.push({name});
+        }
+        for (const d of available) {
+            const kept = list(original.ports).includes(d.name);
+            const cycle = depends_on(d, draft.name, new Set());
+            const disabled = !kept && (d.master || list(d.users).length || cycle);
+            const detail = disabled ? (cycle ? errors.cycle : references(d)) : state_text(d);
+            const label = choice(d.name, detail, draft.ports.includes(d.name), checked => {
+                draft.ports = draft.ports.filter(p => p !== d.name);
+                if (checked) draft.ports.push(d.name);
+                by_id('error').textContent = '';
+            });
+            if (disabled) {
+                label.classList.add('nd-blocked');
+                label.querySelector('input').disabled = true;
+            }
+            grid.append(label);
+        }
+        group.append(grid);
+        content.append(group);
+        if (list(original.bridge_vlans).length)
+            note('<%:Bridge VLAN filtering is configured. Review port membership in advanced mode.%>',true);
+    }
+
+    function vlan_fields(name_input) {
+        const options = [['','<%:Select a device%>']];
+        for (const d of rows) {
+            if (!d.ethernet || d.name === original.name || depends_on(d,original.name,new Set())) continue;
+            options.push([d.name, d.name + (d.master ? ' · <%:Member of%> ' + d.master : ''), d.master && d.name !== original.ifname]);
+        }
+        if (original.ifname && !options.some(o => o[0] === original.ifname))
+            options.push([original.ifname,original.ifname + ' · DOWN']);
+        const parent = form_field('<%:Parent device%>', 'ifname', options);
+        const id = form_field('VLAN ID', 'vid', null, '1 – 4094');
+        id.inputMode = 'numeric';
+        id.maxLength = 4;
+        const suggest = () => {
+            if (mode !== 'add' || draft.manual) return;
+            const auto = draft.ifname && draft.vid ? draft.ifname + '.' + draft.vid : '';
+            name_input.value = draft.name = auto.length <= 15 ? auto : 'vlan' + draft.vid;
+        };
+        name_input.addEventListener('input', () => draft.manual = !!name_input.value);
+        parent.addEventListener('change', suggest);
+        id.addEventListener('input', suggest);
+        if (mode === 'edit') note('<%:The device name stays unchanged when you edit the VLAN ID.%>');
+    }
+
+    function render_form() {
+        if (mode === 'add') {
+            const type = form_field('<%:Type%>', 'type', [['bridge', bridge], ['8021q', vlan]]);
+            type.onchange = () => {
+                draft = {type:type.value, name:'', ports:[]};
+                draw();
+                content.querySelector('select').focus();
+            };
+        } else {
+            const type = form_field('<%:Type%>', 'type', [[draft.type,type_text(draft)]]);
+            type.disabled = true;
+        }
+        const name = form_field('<%:Device name%>', 'name', null, draft.type === 'bridge' ? 'br-office' : 'eth0.10');
+        name.readOnly = mode === 'edit';
+        if (draft.type === 'bridge') bridge_fields();
+        else vlan_fields(name);
+    }
+
+    function review() {
+        summary('<%:Device%>', draft.name);
+        summary('<%:Type%>', type_text(draft));
+        if (draft.type === 'bridge') {
+            const ports = mode === 'view' && !original.configured && !original.editable
+                ? rows.filter(d => d.master === draft.name).map(d => d.name) : list(draft.ports);
+            summary('<%:Bridge members%>', ports.join(', ') || '<%:No members%>');
+        } else if (['8021q','8021ad','vlan'].includes(draft.type)) {
+            summary('<%:Parent device%>', draft.ifname);
+            summary('VLAN ID', draft.vid == null ? '' : String(draft.vid));
+        } else if (draft.ifname) {
+            summary('<%:Parent device%>', draft.ifname);
+        }
+        if (mode !== 'add') {
+            summary('<%:Used by%>',references(original));
+            summary('<%:Status%>',state_text(original));
+            summary('<%:MAC address%>',mac_address(original));
+            summary('MTU',original.mtu);
+        }
+        if (mode === 'view') return;
+        if (mode === 'delete' && original.in_use) return note(errors.device_busy,true);
+        note('<%:Changes take effect immediately and may disconnect this session. There is no automatic rollback.%>',true);
+    }
+
+    function draw() {
+        const blocked = mode === 'delete' && original.in_use;
+        const readonly = mode === 'view' || blocked;
+        const deleting = mode === 'delete' && !blocked;
+        by_id('title').textContent = mode === 'view' ? '<%:Device details%>' :
+            mode === 'delete' ? '<%:Delete device%>' : reviewing ? '<%:Confirm changes%>' :
+            mode === 'add' ? '<%:Add device%>' : '<%:Edit device%>';
+        const cancel = by_id('cancel');
+        cancel.hidden = readonly;
+        cancel.textContent = reviewing && !deleting ? '<%:Back%>' : '<%:Cancel%>';
+        next.className = readonly ? 'cbi-button' : deleting ? 'cbi-button cbi-button-remove' : 'cbi-button cbi-button-add';
+        next.textContent = readonly ? '<%:Close%>' : deleting ? '<%:Delete%>' : reviewing ? '<%:Save%>' : '<%:Next%>';
+        by_id('error').textContent = '';
+        content.replaceChildren();
+        content.classList.toggle('fwx-list-form-grid', !reviewing);
+        if (reviewing) review();
+        else render_form();
+        content.scrollTop = 0;
+    }
+
+    async function open_device(row, action) {
+        if (busy || dialog.open) return;
+        busy = true;
+        try {
+            mode = action;
+            original = row ? await rpc('get_network_device_info',{name:row.name}) : {};
+            if (row && (!original || original.name !== row.name)) throw Error(errors.not_found);
+            if (row && (!can_edit(original) || original.type !== row.type)) mode = 'view';
+            draft = row ? {...original,ports:list(original.ports).slice()} : {type:'bridge',name:'',ports:[]};
+            reviewing = mode === 'delete' || mode === 'view';
+            draw();
+            dialog.showModal();
+        } catch (e) { show_error(e.message); }
+        finally { busy = false; }
+    }
+
+    function validate() {
+        draft.name = draft.name.trim();
+        if (mode === 'add') {
+            if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,14}$/.test(draft.name) ||
+                draft.name === 'lo' || draft.name.startsWith('pppoe-')) return errors.bad_name;
+            if (rows.some(d => d.name === draft.name)) return errors.device_exists;
+        }
+        if (draft.type === '8021q') {
+            if (!draft.ifname || draft.name === draft.ifname) return errors.bad_parent;
+            if (!/^\d{1,4}$/.test(draft.vid) || +draft.vid < 1 || +draft.vid > 4094) return errors.bad_vid;
+            if (rows.some(d => d.name !== original.name && d.type === '8021q' &&
+                d.ifname === draft.ifname && +d.vid === +draft.vid)) return errors.vlan_exists;
+        }
+    }
+
+    async function advance() {
+        if (busy) return;
+        if (mode === 'view' || (mode === 'delete' && original.in_use)) return dialog.close();
+        if (!reviewing) {
+            const problem = validate();
+            if (problem) {
+                by_id('error').textContent = problem;
+                return;
+            }
+            reviewing = true;
+            draw();
+            return;
+        }
+        if (mode !== 'add' && !can_edit(original)) return;
+        const data = {name:draft.name, type:draft.type};
+        if (mode !== 'delete') {
+            if (draft.type === 'bridge') data.ports = draft.ports;
+            else { data.ifname = draft.ifname; data.vid = Number(draft.vid); }
+        }
+        const actions = {add:'add_network_device', edit:'mod_network_device', delete:'del_network_device'};
+        busy = true;
+        const controls = dialog.querySelectorAll('button');
+        controls.forEach(b => b.disabled = true);
+        try {
+            await rpc(actions[mode],data,true);
+            dialog.close();
+        } catch (e) {
+            if (!e.code || e.code === 'reload_failed') {
+                dialog.close();
+                by_id('add').disabled = true;
+                show_empty(e.message);
+                show_error(e.message);
+            } else {
+                reviewing = mode === 'delete';
+                draw();
+                by_id('error').textContent = e.message;
+            }
+            return;
+        } finally {
+            controls.forEach(b => b.disabled = false);
+            busy = false;
+        }
+        show_save_result();
+        refresh();
+    }
+
+    dialog.oncancel = e => { if (busy) e.preventDefault(); };
+    dialog.onclose = () => { if (!dialog.open) { content.replaceChildren(); draft = original = null; } };
+    by_id('refresh').onclick = () => refresh();
+    by_id('add').onclick = () => open_device(null,'add');
+    by_id('close').onclick = () => dialog.close();
+    by_id('cancel').onclick = () => {
+        if (!reviewing || mode === 'delete') return dialog.close();
+        reviewing = false;
+        draw();
+    };
+    next.onclick = advance;
+    refresh();
+})();
+</script>
+<%+footer%>

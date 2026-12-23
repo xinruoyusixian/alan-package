@@ -11,6 +11,12 @@ msgstr "终端信息"
 msgid "Basic Info"
 msgstr "基本信息"
 
+msgid "Operating system"
+msgstr "系统类型"
+
+msgid "Device model"
+msgstr "型号"
+
 msgid "App Statistics"
 msgstr "APP统计"
 
@@ -304,7 +310,7 @@ msgid "Hit Detail"
 msgstr "命中详情"
 
 msgid "All Users"
-msgstr "所有终端"
+msgstr "所有用户"
 
 msgid "Selected User"
 msgstr "指定终端"
@@ -512,3 +518,44 @@ msgstr "暂无数据"
 
 msgid "Failed to load history. Please retry."
 msgstr "历史数据加载失败，请重试。"
+msgid "Speed Limit"
+msgstr "限速"
+
+msgid "Terminal Speed Limit"
+msgstr "终端限速"
+
+msgid "Upload Rate"
+msgstr "上传速率"
+
+msgid "Download Rate"
+msgstr "下载速率"
+
+msgid "Equivalent"
+msgstr "换算值"
+
+msgid "Set both rates to 0 to remove the speed limit."
+msgstr "上传和下载速率都设置为0时删除该终端限速。"
+
+msgid "Please enter a valid rate."
+msgstr "请输入有效的速率。"
+
+msgid "Load failed"
+msgstr "加载失败"
+
+msgid "Save failed"
+msgstr "保存失败"
+
+msgid "Saved successfully"
+msgstr "保存成功"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "View mode"
+msgstr "显示方式"
+
+msgid "List"
+msgstr "列表"
+
+msgid "Cards"
+msgstr "卡片"

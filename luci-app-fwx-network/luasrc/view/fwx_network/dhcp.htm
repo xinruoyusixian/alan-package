@@ -1,0 +1,623 @@
+<%+header%>
+<%+fwx_network/network_feedback%>
+<link rel="stylesheet" href="<%=resource%>/css/list_page.css?v=3">
+<style>
+#ni-dhcp { font-size:14px; line-height:1.5; --dhcp-link:var(--primary-color-high,#275dc5) }
+#ni-dhcp * { box-sizing:border-box }
+#ni-dhcp [hidden] { display:none!important }
+#ni-dhcp button:disabled { opacity:.55; cursor:default }
+#ni-dhcp :focus-visible { outline:2px solid var(--dhcp-link); outline-offset:2px }
+#ni-dhcp .fwx-list-toolbar { gap:8px; flex-wrap:wrap }
+#ni-dhcp .fwx-list-tabs {
+    display:flex; gap:4px; padding:4px; min-width:0; max-width:100%;
+    background:var(--fwx-list-surface-soft); border-radius:6px;
+}
+#ni-dhcp .fwx-list-tabs button {
+    margin:0; padding:5px 12px; border:0; border-radius:4px; box-shadow:none;
+    background:transparent; color:var(--fwx-list-text-secondary); cursor:pointer; font:inherit; font-weight:600;
+}
+#ni-dhcp .fwx-list-tabs button[aria-pressed="true"] {
+    background:var(--fwx-list-surface); color:var(--dhcp-link); box-shadow:0 1px 4px #10234515;
+}
+#ni-dhcp .fwx-list-table td { font-variant-numeric:tabular-nums }
+#ni-dhcp .dhcp-lines { white-space:pre-line }
+#ni-dhcp .dhcp-hint { color:var(--fwx-list-text-secondary); font-size:12px; line-height:1.6; overflow-wrap:anywhere }
+#ni-dhcp .dhcp-hint:empty { display:none }
+#ni-dhcp .dhcp-notice { margin:0 0 12px }
+#ni-dhcp .dhcp-lease { display:flex; gap:8px }
+#ni-dhcp .dhcp-lease > * { flex:1; min-width:0 }
+#ni-dhcp .dhcp-lease input { max-width:45% }
+#ni-dhcp .dhcp-range { margin-top:-8px }
+#ni-dhcp .dhcp-confirm { font-size:14px; line-height:1.7; overflow-wrap:anywhere }
+#ni-dhcp #ni-dialog {
+    position:fixed; inset:0; margin:auto; width:min(540px,calc(100% - 24px)); height:fit-content;
+    max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px); overflow:hidden;
+}
+#ni-dhcp #ni-dialog[open], #ni-dhcp #ni-form { display:flex; flex-direction:column }
+#ni-dhcp #ni-form { min-height:0; margin:0 }
+#ni-dhcp .fwx-list-modal-head { flex:none; margin-bottom:14px; gap:10px }
+#ni-dhcp #ni-title { flex:1; min-width:0; line-height:1.4; overflow-wrap:anywhere }
+#ni-dhcp #ni-close {
+    flex:none; width:30px; height:30px; margin:0 -5px 0 0; padding:0; border:0; border-radius:4px;
+    background:transparent; color:var(--fwx-list-text-secondary); box-shadow:none;
+}
+#ni-dhcp #ni-close:hover { color:var(--fwx-list-text); background:var(--fwx-list-surface-soft) }
+#ni-dhcp #ni-content, #ni-dhcp #ni-confirm {
+    min-height:0; overflow:auto; overscroll-behavior:contain; padding:2px; margin:-2px;
+}
+#ni-dhcp #ni-error { font-size:13px; flex:none }
+#ni-dhcp #ni-error:not(:empty) { margin:12px 0 0 }
+#ni-dhcp .fwx-list-modal-actions { flex:none }
+#ni-dhcp .fwx-list-input { min-width:0; line-height:1.5; font-weight:400 }
+#ni-dhcp select.fwx-list-input { padding-right:28px; text-overflow:ellipsis }
+#ni-dhcp .fwx-list-input:focus { outline:none; border-color:var(--dhcp-link) }
+#ni-dhcp .fwx-list-input:disabled { opacity:.7 }
+#ni-dhcp .dhcp-shared { margin-top:5px }
+#ni-dhcp .fwx-list-row-actions .dhcp-hint { white-space:nowrap }
+@media (max-width:767.98px) {
+    #ni-dhcp .fwx-list-toolbar { flex-direction:column; align-items:stretch }
+    #ni-dhcp .fwx-list-tabs button {
+        flex:1; min-width:0; min-height:40px; padding-inline:3px; border-radius:9px;
+        white-space:normal; overflow-wrap:anywhere;
+    }
+    #ni-dhcp #ni-close { width:40px; height:40px; margin:-5px -8px -5px 0 }
+    #ni-dhcp .fwx-list-modal-actions { gap:8px }
+    #ni-dhcp .fwx-list-name { grid-column:1/-1 }
+    #ni-dhcp .dhcp-service .fwx-list-name { grid-column:1 }
+}
+@media (max-width:560px) {
+    #ni-dhcp #ni-dialog { width:100%; max-width:none; margin:auto 0 0; max-height:94vh; max-height:94dvh }
+}
+</style>
+<section class="fwx-list-page fwx-list-responsive" id="ni-dhcp">
+    <div class="fwx-list-toolbar">
+        <div class="fwx-list-tabs" role="group" aria-label="<%:DHCP server%>">
+            <button type="button" value="services" aria-pressed="true"><%:DHCP services%></button>
+            <button type="button" value="hosts" aria-pressed="false"><%:Static assignments%></button>
+            <button type="button" value="leases" aria-pressed="false"><%:Host list%></button>
+        </div>
+        <div class="fwx-list-actions">
+            <button type="button" class="cbi-button" id="ni-refresh"><%:Refresh%></button>
+            <button type="button" class="cbi-button cbi-button-add" id="ni-add" disabled><%:Add service%></button>
+        </div>
+    </div>
+    <div class="dhcp-hint dhcp-notice" id="ni-notice"></div>
+    <div class="fwx-list-card">
+        <div class="fwx-list-empty" id="ni-empty" role="status"><%:Loading...%></div>
+        <div class="fwx-list-table-wrap" id="ni-wrap" hidden>
+            <table class="fwx-list-table">
+                <thead><tr id="ni-head"></tr></thead>
+                <tbody id="ni-body"></tbody>
+            </table>
+        </div>
+    </div>
+    <template class="fwx-list-row" id="ni-services">
+        <tr class="dhcp-service">
+            <td class="fwx-list-name"></td>
+            <td class="fwx-list-state"><span class="fwx-list-status"></span></td>
+            <td data-label="<%:Address pool%>"><span data-key="range"></span></td>
+            <td data-label="<%:Default gateway%>"><span data-key="gateway"></span></td>
+            <td data-label="<%:DNS servers%>"><span class="dhcp-lines" data-key="dns"></span></td>
+            <td data-label="<%:Lease Time%>"><span data-key="lease"></span></td>
+            <td class="fwx-list-row-actions"></td>
+        </tr>
+    </template>
+    <template class="fwx-list-row" id="ni-hosts">
+        <tr>
+            <td class="fwx-list-name"></td>
+            <td data-label="<%:MAC address%>"><span class="dhcp-lines" data-key="mac"></span></td>
+            <td data-label="<%:IP Address%>"><span data-key="ip"></span></td>
+            <td data-label="<%:Lease Time%>"><span data-key="lease"></span></td>
+            <td class="fwx-list-row-actions"></td>
+        </tr>
+    </template>
+    <template class="fwx-list-row" id="ni-leases">
+        <tr>
+            <td class="fwx-list-name"></td>
+            <td data-label="<%:MAC address%>"><span data-key="mac"></span></td>
+            <td data-label="<%:IP Address%>"><span data-key="ip"></span></td>
+            <td data-label="<%:Interface%>"><span data-key="interface"></span></td>
+            <td data-label="<%:Lease remaining%>"><span data-key="remaining"></span></td>
+            <td class="fwx-list-row-actions"></td>
+        </tr>
+    </template>
+    <template id="ni-actions">
+        <div class="fwx-list-actions">
+            <button type="button" class="cbi-button cbi-button-add" data-action="edit"><%:Edit%></button>
+            <button type="button" class="cbi-button cbi-button-remove" data-action="remove"><%:Delete%></button>
+        </div>
+    </template>
+    <dialog class="fwx-list-modal-panel" id="ni-dialog" aria-labelledby="ni-title">
+        <form id="ni-form" autocomplete="off">
+            <div class="fwx-list-modal-head">
+                <h3 class="fwx-list-modal-title" id="ni-title"></h3>
+                <button type="button" class="fwx-list-modal-close" id="ni-close" aria-label="<%:Close%>">&times;</button>
+            </div>
+            <div id="ni-content" class="fwx-list-form-grid">
+                <label class="fwx-list-switch-row fwx-list-field is-full" data-form="service">
+                    <span><%:Enable DHCP%></span>
+                    <span class="fwx-list-switch">
+                        <input type="checkbox" role="switch" id="ni-enabled">
+                        <span class="fwx-list-switch-track"></span>
+                    </span>
+                </label>
+                <div class="fwx-list-field is-full" data-form="service">
+                    <label for="ni-interface"><%:Interface%></label>
+                    <select class="fwx-list-input" id="ni-interface" required></select>
+                </div>
+                <div class="fwx-list-field" data-form="service">
+                    <label for="ni-start"><%:Start IP%></label>
+                    <input class="fwx-list-input" id="ni-start" type="text" maxlength="15" inputmode="decimal" required>
+                </div>
+                <div class="fwx-list-field" data-form="service">
+                    <label for="ni-end"><%:End IP%></label>
+                    <input class="fwx-list-input" id="ni-end" type="text" maxlength="15" inputmode="decimal" required>
+                </div>
+                <div class="fwx-list-field is-full dhcp-hint dhcp-range" data-form="service" id="ni-size" aria-live="polite"></div>
+                <div class="fwx-list-field" data-form="service">
+                    <label for="ni-gateway"><%:Default gateway%></label>
+                    <input class="fwx-list-input" id="ni-gateway" type="text" maxlength="15" inputmode="decimal" placeholder="<%:Automatic%>">
+                </div>
+                <div class="fwx-list-field" data-form="service">
+                    <label for="ni-dns"><%:DNS servers%></label>
+                    <input class="fwx-list-input" id="ni-dns" type="text" maxlength="255" placeholder="<%:Automatic%>">
+                    <div class="dhcp-hint"><%:Separate multiple addresses with commas.%></div>
+                </div>
+                <div class="fwx-list-field is-full" data-form="host">
+                    <label for="ni-hostname"><%:Hostname%></label>
+                    <input class="fwx-list-input" id="ni-hostname" type="text" maxlength="63" placeholder="<%:Optional%>">
+                </div>
+                <div class="fwx-list-field" data-form="host">
+                    <label for="ni-mac"><%:MAC address%></label>
+                    <input class="fwx-list-input" id="ni-mac" type="text" maxlength="17" placeholder="00:11:22:33:44:55" required>
+                </div>
+                <div class="fwx-list-field" data-form="host">
+                    <label for="ni-ip"><%:IP Address%></label>
+                    <input class="fwx-list-input" id="ni-ip" type="text" maxlength="15" inputmode="decimal" required>
+                </div>
+                <div class="fwx-list-field is-full">
+                    <label for="ni-unit"><%:Lease Time%></label>
+                    <div class="dhcp-lease">
+                        <input class="fwx-list-input" type="number" min="1" step="1" id="ni-amount" aria-label="<%:Lease Time%>" required>
+                        <select class="fwx-list-input" id="ni-unit">
+                            <option value=""><%:Use service default%></option>
+                            <option value="s"><%:Seconds%></option>
+                            <option value="m"><%:Minutes%></option>
+                            <option value="h"><%:Hours%></option>
+                            <option value="d"><%:Days%></option>
+                            <option value="w"><%:Weeks%></option>
+                            <option value="infinite"><%:Unlimited%></option>
+                        </select>
+                    </div>
+                    <div id="ni-shared" class="dhcp-hint dhcp-shared" hidden><%:DHCPv4 and DHCPv6 share the lease time on this interface.%></div>
+                </div>
+            </div>
+            <div id="ni-confirm" class="dhcp-confirm" hidden></div>
+            <div class="fwx-list-error" id="ni-error" role="alert"></div>
+            <div class="fwx-list-modal-actions">
+                <button type="button" class="cbi-button" id="ni-cancel"><%:Cancel%></button>
+                <button type="submit" class="cbi-button cbi-button-add" data-action="save" id="ni-next"><%:Save%></button>
+            </div>
+        </form>
+    </dialog>
+</section>
+<script>
+(function () {
+    'use strict';
+    <%+fwx_network/network_helpers%>
+    const errors = {
+        load_failed: '<%:Load failed%>',
+        save_failed: '<%:Save failed%>',
+        reload_failed: '<%:Saved, but dnsmasq could not reload. Check its log.%>',
+        leases_failed: '<%:Could not read DHCP leases. Check the LuCI RPC service.%>',
+        bad_request: '<%:Invalid settings%>',
+        no_dnsmasq: '<%:Enable dnsmasq to manage DHCP services.%>',
+        other_backend: '<%:Another service manages DHCPv4. These settings are read-only.%>',
+        invalid_interface: '<%:Select an eligible static IPv4 interface.%>',
+        duplicate_service: '<%:Multiple DHCP sections refer to the same interface. Check them in advanced mode.%>',
+        custom_service: '<%:Manage this customized DHCP service in advanced mode.%>',
+        custom_host: '<%:Manage this static assignment in advanced mode.%>',
+        stale_config: '<%:The configuration has changed. Refresh the list and try again.%>',
+        invalid_range: '<%:Enter an ordered range of usable addresses in the interface subnet.%>',
+        local_ip: '<%:The address pool includes a router address.%>',
+        invalid_gateway: '<%:Enter a gateway in the interface subnet and outside the address pool.%>',
+        invalid_dns: '<%:Invalid DNS address%>',
+        invalid_lease: '<%:Enter a lease of at least two minutes or select unlimited.%>',
+        invalid_hostname: '<%:Use letters, digits, underscores and internal hyphens for the hostname.%>',
+        invalid_mac: '<%:Enter a valid unicast MAC address.%>',
+        invalid_ip: '<%:Enter a usable address in a local IPv4 subnet, excluding router addresses.%>',
+        duplicate_ip: '<%:This IP address is already assigned.%>',
+        duplicate_mac: '<%:This MAC address already has a static assignment.%>'
+    };
+    const labels = {
+        services: ['<%:Interface%>', '<%:Status%>', '<%:Address pool%>', '<%:Default gateway%>', '<%:DNS servers%>', '<%:Lease Time%>'],
+        hosts: ['<%:Hostname%>', '<%:MAC address%>', '<%:IP Address%>', '<%:Lease Time%>'],
+        leases: ['<%:Hostname%>', '<%:MAC address%>', '<%:IP Address%>', '<%:Interface%>', '<%:Lease remaining%>']
+    };
+    const empty_labels = {
+        services: '<%:No DHCP services configured%>',
+        hosts: '<%:No static assignments configured%>',
+        leases: '<%:No IPv4 leases%>'
+    };
+    const titles = {
+        service: {add:'<%:Add service%>', edit:'<%:Edit service%>', delete:'<%:Delete service%>'},
+        host: {add:'<%:Add assignment%>', edit:'<%:Edit assignment%>', delete:'<%:Delete assignment%>'}
+    };
+    const tabs = by_id('dhcp').querySelectorAll('.fwx-list-tabs > button');
+    const add = by_id('add'), form = by_id('form'), unit = by_id('unit'), amount = by_id('amount');
+    const iface = by_id('interface'), start = by_id('start'), end = by_id('end');
+    let tab = 'services', config = null, leases = [], loading = false, saving = false;
+    let edit = null, last_update = 0;
+    const interfaces = () => list(config && config.interfaces);
+    const value = key => by_id(key).value.trim();
+    const is_on = v => v === true || Number(v) === 1;
+
+    function ip_number(text) {
+        const parts = String(text).split('.');
+        if (parts.length !== 4 || parts.some(v => !/^(0|[1-9]\d{0,2})$/.test(v) || Number(v) > 255))
+            return NaN;
+        return parts.reduce((result, part) => result * 256 + Number(part), 0);
+    }
+
+    function ip_text(number) {
+        return [24, 16, 8, 0].map(shift => (number >>> shift) & 255).join('.');
+    }
+
+    function subnet(entry) {
+        const address = ip_number(entry.ipaddr), mask = ip_number(entry.netmask);
+        const network = (address & mask) >>> 0;
+        return {address, network, broadcast:network + 0xffffffff - mask};
+    }
+
+    function lease_interface(lease) {
+        if (lease.interface) return lease.interface;
+        const ip = ip_number(lease.ipaddr);
+        const matches = interfaces().filter(entry => {
+            const net = subnet(entry);
+            return ip > net.network && ip < net.broadcast;
+        });
+        return matches.length === 1 ? matches[0].name : '—';
+    }
+
+    function lease_text(text, fallback) {
+        if (!text) return fallback;
+        if (text === 'infinite') return '<%:Unlimited%>';
+        const match = /^(\d+)([smhdw]?)$/.exec(text.toLowerCase());
+        return match ? match[1] + ' ' + (match[2] || 's') : text;
+    }
+
+    function remaining(expires) {
+        if (expires === false) return '<%:Unlimited%>';
+        if (typeof expires !== 'number') return '—';
+        let seconds = expires - Math.floor((Date.now() - last_update) / 1000);
+        if (seconds <= 0) return '<%:Expired%>';
+        const parts = [];
+        for (const [span, suffix] of [[86400,'d'],[3600,'h'],[60,'m'],[1,'s']]) {
+            const n = Math.floor(seconds / span);
+            if (n) parts.push(n + suffix);
+            seconds %= span;
+            if (parts.length === 2) break;
+        }
+        return parts.join(' ');
+    }
+
+    function row_actions(target, row) {
+        if (config.blocked || row.readonly) {
+            const hint = el('span','dhcp-hint','<%:Read-only%>');
+            hint.title = errors[config.blocked || row.readonly] || '';
+            target.append(hint);
+            return;
+        }
+        const actions = by_id('actions').content.firstElementChild.cloneNode(true);
+        const type = tab === 'services' ? 'service' : 'host';
+        actions.querySelector('[data-action="edit"]').onclick = () => open_form(type, 'edit', row);
+        actions.querySelector('[data-action="remove"]').onclick = () => open_form(type, 'delete', row);
+        target.append(actions);
+    }
+
+    function lease_action(target, row, macs, ips) {
+        const mac = (row.macaddr || '').toLowerCase();
+        if (macs.has(mac) || ips.has(row.ipaddr)) {
+            const same = macs.get(mac) === row.ipaddr;
+            target.append(el('span', 'dhcp-hint', same ? '<%:Assigned%>' : '<%:Assignment conflict%>'));
+        } else if (mac && row.ipaddr && !config.blocked) {
+            const actions = el('div','fwx-list-actions');
+            actions.append(button('<%:Make static%>', 'cbi-button cbi-button-add', () =>
+                open_form('host', 'add', {name:row.hostname, macs:[row.macaddr], ip:row.ipaddr})));
+            target.append(actions);
+        } else {
+            target.textContent = '—';
+        }
+    }
+
+    function render() {
+        const rows = tab === 'leases' ? leases : list(config[tab]);
+        const macs = new Map(), ips = new Set();
+        if (tab === 'leases') {
+            for (const h of list(config.hosts)) {
+                ips.add(h.ip);
+                list(h.macs).forEach(m => macs.set(m.toLowerCase(), h.ip));
+            }
+        }
+        const head = by_id('head');
+        head.replaceChildren();
+        for (const label of labels[tab].concat('<%:Actions%>')) {
+            const th = el('th', '', label);
+            th.scope = 'col';
+            head.append(th);
+        }
+        const fragment = document.createDocumentFragment();
+        for (const row of rows) {
+            const tr = by_id(tab).content.firstElementChild.cloneNode(true);
+            const put = (key, text) => { tr.querySelector('[data-key="' + key + '"]').textContent = text || '—'; };
+            const actions = tr.querySelector('.fwx-list-row-actions');
+            const name = tr.querySelector('.fwx-list-name');
+            if (tab === 'services') {
+                name.textContent = row.interface;
+                const state = tr.querySelector('.fwx-list-status');
+                const active = is_on(row.enabled);
+                state.classList.toggle('is-enabled', active);
+                state.textContent = active ? '<%:Enabled%>' : '<%:Disabled%>';
+                put('range', row.start_ip && row.end_ip ? row.start_ip + ' – ' + row.end_ip : '');
+                put('gateway', row.gateway || '<%:Automatic%>');
+                put('dns', row.dns ? row.dns.split(',').join('\n') : '<%:Automatic%>');
+                put('lease', lease_text(row.leasetime, '—'));
+                row_actions(actions, row);
+            } else if (tab === 'hosts') {
+                name.textContent = row.name || '—';
+                put('mac', list(row.macs).join('\n'));
+                put('ip', row.ip);
+                put('lease', lease_text(row.leasetime, '<%:Use service default%>'));
+                row_actions(actions, row);
+            } else {
+                name.textContent = row.hostname || '—';
+                put('mac', row.macaddr);
+                put('ip', row.ipaddr);
+                put('interface', lease_interface(row));
+                put('remaining', remaining(row.expires));
+                lease_action(actions, row, macs, ips);
+            }
+            fragment.append(tr);
+        }
+        by_id('body').replaceChildren(fragment);
+        by_id('wrap').hidden = !rows.length;
+        by_id('empty').hidden = !!rows.length;
+        by_id('empty').textContent = empty_labels[tab];
+        const no_interface = !interfaces().length && tab !== 'leases';
+        const all_used = tab === 'services' && !interfaces().some(i => is_on(i.available));
+        const readonly = rows.find(row => row.readonly);
+        by_id('notice').textContent = errors[config.blocked] || (no_interface ?
+            '<%:No eligible static IPv4 interfaces. Check Interface Management.%>' :
+            readonly ? errors[readonly.readonly] : '');
+        add.disabled = !!config.blocked || no_interface || all_used;
+        add.title = all_used && !no_interface ? '<%:All eligible interfaces already have a service.%>' : '';
+    }
+
+    async function refresh() {
+        if (loading || saving || dialog.open) return;
+        loading = true;
+        for (const b of tabs) {
+            b.setAttribute('aria-pressed', String(b.value === tab));
+            b.disabled = true;
+        }
+        by_id('refresh').disabled = true;
+        add.disabled = true;
+        add.hidden = tab === 'leases';
+        add.textContent = tab === 'services' ? titles.service.add : titles.host.add;
+        by_id('wrap').hidden = true;
+        by_id('notice').textContent = '';
+        by_id('empty').hidden = false;
+        by_id('empty').textContent = '<%:Loading...%>';
+        try {
+            config = await rpc('get_dhcp_config');
+            if (!config || !config.services || !config.hosts || !config.interfaces) throw Error(errors.load_failed);
+            if (tab === 'leases') {
+                const result = await rpc('get_dhcp_leases');
+                if (!result || !result.dhcp_leases) throw Error(errors.leases_failed);
+                leases = list(result.dhcp_leases);
+                last_update = Date.now();
+            }
+            render();
+        } catch (e) {
+            by_id('empty').textContent = e.message;
+            show_error(e.message);
+        } finally {
+            loading = false;
+            by_id('refresh').disabled = false;
+            tabs.forEach(b => { b.disabled = false; });
+        }
+    }
+
+    function update_unit() {
+        const hide = !unit.value || unit.value === 'infinite';
+        amount.hidden = hide;
+        amount.disabled = hide;
+        if (!hide && !amount.value) amount.value = '1';
+    }
+
+    function set_lease(lease, host) {
+        const entry = !host && selected_network();
+        by_id('shared').hidden = !entry || !is_on(entry.shared_lease);
+        lease = String(lease || '').toLowerCase();
+        unit.options[0].hidden = !host;
+        unit.options[0].disabled = !host;
+        const parts = /^(\d+)([smhdw]?)$/.exec(lease);
+        unit.value = parts ? (parts[2] || 's') : lease === 'infinite' ? lease : host ? '' : 'h';
+        amount.value = parts ? parts[1] : '';
+        update_unit();
+    }
+
+    function selected_network() {
+        return interfaces().find(item => item.name === iface.value);
+    }
+
+    function range_error() {
+        const entry = selected_network();
+        if (!entry) return errors.invalid_interface;
+        const net = subnet(entry), first = ip_number(value('start')), last = ip_number(value('end'));
+        if (!(first > net.network && first <= last && last < net.broadcast))
+            return errors.invalid_range;
+        if (first <= net.address && net.address <= last) return errors.local_ip;
+        return '';
+    }
+
+    function pool_size() {
+        const n = ip_number(value('end')) - ip_number(value('start')) + 1;
+        by_id('size').textContent = !value('start') || !value('end') ? '' :
+            range_error() || ('<%:Pool Size%> · ' + n);
+    }
+
+    function default_range() {
+        const entry = selected_network();
+        if (!entry) return;
+        const {address, network, broadcast} = subnet(entry);
+        let first = network + 100, last = Math.min(first + 149, broadcast - 1);
+        if (first > last || (first <= address && address <= last)) {
+            const after = broadcast - address >= address - network;
+            first = after ? address + 1 : network + 1;
+            last = Math.min(first + 149, after ? broadcast - 1 : address - 1);
+        }
+        start.value = ip_text(first);
+        end.value = ip_text(last);
+        by_id('gateway').value = entry.gateway || '';
+        by_id('dns').value = entry.dns || '';
+        set_lease(entry.leasetime || '12h', false);
+        pool_size();
+    }
+
+    function service_form(row, adding) {
+        by_id('enabled').checked = adding || is_on(row.enabled);
+        iface.replaceChildren();
+        for (const item of interfaces()) {
+            if (adding ? !is_on(item.available) : item.name !== row.interface) continue;
+            const mask = ip_number(item.netmask).toString(2).replace(/0+$/, '').length;
+            iface.add(new Option(item.name + ' (' + item.ipaddr + '/' + mask + ')', item.name));
+        }
+        iface.disabled = !adding;
+        if (adding) {
+            default_range();
+        } else {
+            start.value = row.start_ip || '';
+            end.value = row.end_ip || '';
+            by_id('gateway').value = row.gateway || '';
+            by_id('dns').value = row.dns || '';
+            set_lease(row.leasetime, false);
+            pool_size();
+        }
+    }
+
+    function open_form(type, action, row = {}) {
+        if (loading || saving || dialog.open || !config || config.blocked || row.readonly) return;
+        const removing = action === 'delete';
+        edit = {type, action, row};
+        form.reset();
+        form.noValidate = removing;
+        content.hidden = removing;
+        by_id('confirm').hidden = !removing;
+        by_id('error').textContent = '';
+        by_id('title').textContent = titles[type][action];
+        next.className = 'cbi-button ' + (removing ? 'cbi-button-remove' : 'cbi-button-add');
+        next.textContent = removing ? '<%:Delete%>' : '<%:Save%>';
+        content.querySelectorAll('[data-form]').forEach(group => {
+            group.hidden = group.dataset.form !== type;
+            group.querySelectorAll('input,select').forEach(input => { input.disabled = group.hidden; });
+        });
+        if (removing) {
+            const target = type === 'service' ? row.interface : list(row.macs).join(', ') + ' · ' + row.ip;
+            by_id('confirm').textContent = target + ' — ' + (type === 'service' ?
+                '<%:Delete this IPv4 service? IPv6 settings and static assignments will be kept.%>' :
+                '<%:Delete this static assignment?%>');
+        } else if (type === 'service') {
+            service_form(row, action === 'add');
+        } else {
+            by_id('hostname').value = row.name || '';
+            by_id('mac').value = list(row.macs)[0] || '';
+            by_id('ip').value = row.ip || '';
+            set_lease(row.leasetime || '', true);
+        }
+        dialog.showModal();
+        if (removing) by_id('cancel').focus();
+    }
+
+    function payload() {
+        const {type, action, row} = edit;
+        const body = {action};
+        if (type === 'service') body.interface = row.interface || iface.value;
+        else if (action !== 'add') {
+            body.id = row.id;
+            body.original_ip = row.ip;
+            body.original_mac = list(row.macs)[0];
+        }
+        if (action === 'delete') return body;
+        body.leasetime = amount.disabled ? unit.value : value('amount') + unit.value;
+        if (type === 'service') {
+            const issue = range_error();
+            if (issue) throw Error(issue);
+            body.enabled = by_id('enabled').checked;
+            body.start_ip = value('start');
+            body.end_ip = value('end');
+            body.gateway = value('gateway');
+            body.dns = value('dns').split(/[\s,，]+/).filter(Boolean).join(',');
+        } else {
+            body.name = value('hostname');
+            body.mac = value('mac').replace(/-/g, ':').toUpperCase();
+            body.ip = value('ip');
+        }
+        return body;
+    }
+
+    function lock_form(busy) {
+        saving = busy;
+        content.inert = busy;
+        next.disabled = by_id('close').disabled = by_id('cancel').disabled = busy;
+        dialog.setAttribute('aria-busy', String(busy));
+    }
+
+    form.onsubmit = async event => {
+        event.preventDefault();
+        if (saving || !edit) return;
+        by_id('error').textContent = '';
+        lock_form(true);
+        let warning = '';
+        try {
+            await rpc('set_dhcp_' + edit.type, payload(), true);
+        } catch (e) {
+            if (e.code !== 'reload_failed') {
+                by_id('error').textContent = e.message;
+                return;
+            }
+            warning = e.message;
+        } finally {
+            lock_form(false);
+        }
+        dialog.close();
+        show_save_result(warning);
+        await refresh();
+    };
+    dialog.oncancel = event => { if (saving) event.preventDefault(); };
+    by_id('close').onclick = by_id('cancel').onclick = () => { if (!saving) dialog.close(); };
+    form.oninput = () => { by_id('error').textContent = ''; };
+    start.oninput = end.oninput = pool_size;
+    iface.onchange = default_range;
+    unit.onchange = update_unit;
+    by_id('refresh').onclick = () => refresh();
+    add.onclick = () => open_form(tab === 'services' ? 'service' : 'host', 'add');
+    tabs.forEach(b => {
+        b.onclick = () => {
+            if (loading || saving || tab === b.value) return;
+            tab = b.value;
+            refresh();
+        };
+    });
+    const timer = setInterval(() => {
+        if (!form.isConnected) { clearInterval(timer); return; }
+        if (tab !== 'leases' || loading || document.hidden || by_id('wrap').hidden) return;
+        by_id('body').querySelectorAll('[data-key="remaining"]').forEach((cell, index) => {
+            const text = remaining(leases[index].expires);
+            if (cell.textContent !== text) cell.textContent = text;
+        });
+    }, 1000);
+    refresh();
+})();
+</script>
+<%+footer%>

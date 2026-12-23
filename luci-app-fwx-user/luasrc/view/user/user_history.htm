@@ -58,7 +58,6 @@
 			name: name,
 			type: 'bar',
 			stack: options.stack || null,
-			barMaxWidth: options.barMaxWidth || 24,
 			data: list.map(function(day) {
 				var value = day.available ? getter(day) : null;
 				if (value && typeof value === 'object') return value;
@@ -87,34 +86,10 @@
 		return Math.floor(value) + ' ' + unit;
 	}
 
-	function history_color(index) {
-		return typeof getAppColor === 'function' ? getAppColor(index) : [
-			'#5470c6', '#91cc75', '#fac858', '#ee6666',
-			'#73c0de', '#3ba272', '#fc8452', '#9a60b4',
-			'#ea7ccc', '#ff9f7f', '#ffdb5c', '#c23531'
-		][index % 12];
-	}
-
-	function history_tooltip_text_color(base_color) {
-		var match = (base_color || '').match(/\d+/g);
-		if (!match || match.length < 3) return '#111827';
-		var brightness = Number(match[0]) * 0.299 + Number(match[1]) * 0.587 + Number(match[2]) * 0.114;
-		return brightness > 140 ? '#111827' : '#f8fafc';
-	}
-
 	function history_tooltip_option(list, unit) {
-		var body_style = window.getComputedStyle(document.body);
-		var bg_color = body_style.backgroundColor || '#ffffff';
-		var text_color = history_tooltip_text_color(bg_color);
-		var border_color = text_color === '#111827' ? '#dce3eb' : 'rgba(255,255,255,0.12)';
 		var time_unit = unit === '<%:Hours%>';
 		return {
 			trigger: 'axis',
-			confine: true,
-			backgroundColor: text_color === '#111827' ? '#ffffff' : '#1f2937',
-			borderColor: border_color,
-			textStyle: {color: text_color},
-			axisPointer: {type: 'shadow'},
 			formatter: function(params) {
 				if (!params.length) return '';
 				var day = list[params[0].dataIndex];
@@ -189,14 +164,14 @@
 		}
 		element.style.height = mobile ? Math.max(150, list.length * 19 + 72) + 'px' : '360px';
 		var date_axis = {type: 'category', data: list.map(function(day) {return day.date;}),
-			inverse: mobile, axisTick: {show: false},
-			axisLabel: {color: color, rotate: mobile ? 0 : 45, interval: 0,
+			inverse: mobile,
+			axisLabel: {interval: 0,
 				formatter: function(date) {return date.slice(5);}},
 			splitLine: {show: mobile, lineStyle: {color: color, opacity: 0.08}}};
 		var value_axis = {type: 'value', name: unit, min: 0, position: mobile ? 'top' : 'left',
-			show: !mobile, axisLabel: {color: color}, splitLine: {lineStyle: {color: color, opacity: 0.1}}};
+			show: !mobile};
 		chart.resize();
-		chart.setOption({
+		FwxBars.render(chart, {
 			animation: false,
 			textStyle: {color: color},
 			legend: {type: 'scroll', top: mobile ? 0 : 'auto', bottom: mobile ? 'auto' : 10,
@@ -207,7 +182,7 @@
 			xAxis: mobile ? value_axis : date_axis,
 			yAxis: mobile ? date_axis : value_axis,
 			series: series
-		}, true);
+		}, mobile);
 	}
 
 	function render_user_history(list) {
@@ -218,13 +193,13 @@
 		}, 0);
 		var divisor = max_bytes >= 1073741824 ? 1073741824 : 1048576;
 		history_chart('history_traffic_chart', list, [
-			history_bar('<%:Upload Traffic%>', list, function(day) {return history_value(day.up_bytes) / divisor;}, {stack: 'traffic', color: '#5470c6'}),
-			history_bar('<%:Download Traffic%>', list, function(day) {return history_value(day.down_bytes) / divisor;}, {stack: 'traffic', color: '#91cc75'})
+			history_bar('<%:Upload Traffic%>', list, function(day) {return history_value(day.up_bytes) / divisor;}, {stack: 'traffic', color: FwxBars.upload}),
+			history_bar('<%:Download Traffic%>', list, function(day) {return history_value(day.down_bytes) / divisor;}, {stack: 'traffic', color: FwxBars.download})
 		], divisor === 1073741824 ? 'GiB' : 'MiB');
 		history_chart('history_duration_chart', list, [
 			history_bar('<%:Internet Duration%>', list, function(day) {
 				return history_value(day.active_seconds) / 3600;
-			}, {stack: 'duration', color: history_color(0)}),
+			}, {stack: 'duration', color: FwxBars.upload}),
 			history_bar('<%:Online Duration%>', list, function(day) {
 				var active = history_value(day.active_seconds);
 				var online = history_value(day.online_seconds);
@@ -232,16 +207,16 @@
 					value: Math.max(online - active, 0) / 3600,
 					tooltip_value: online / 3600
 				};
-			}, {stack: 'duration', color: history_color(1)})
+			}, {stack: 'duration', color: FwxBars.download})
 		], '<%:Hours%>');
 		var categories = [['game', '<%:Games%>'], ['video', '<%:Video%>'], ['chat', '<%:Chat%>'],
 			['shopping', '<%:Shopping%>'], ['music', '<%:Music%>']];
 		history_chart('history_category_chart', list, categories.map(function(category, index) {
-			return history_bar(category[1], list, function(day) {return history_value((day.category_seconds || {})[category[0]]) / 3600;}, {stack: 'category', color: history_color(index)});
+			return history_bar(category[1], list, function(day) {return history_value((day.category_seconds || {})[category[0]]) / 3600;}, {stack: 'category', color: FwxBars.color(index)});
 		}), '<%:Hours%>');
 		var app_series = {};
 		list.forEach(function(day, day_index) {
-			(day.top_apps || []).forEach(function(app) {
+			(Array.isArray(day.top_apps) ? day.top_apps : []).forEach(function(app) {
 				var appid = app.appid || app.name || '<%:Unknown App%>';
 				if (!app_series[appid]) {
 					app_series[appid] = {
@@ -260,9 +235,8 @@
 				name: app_series[appid].name,
 				type: 'bar',
 				stack: 'apps',
-				barMaxWidth: 24,
 				data: app_series[appid].data,
-				itemStyle: {color: history_color(index)}
+				itemStyle: {color: FwxBars.color(index)}
 			};
 		}), '<%:Hours%>');
 	}

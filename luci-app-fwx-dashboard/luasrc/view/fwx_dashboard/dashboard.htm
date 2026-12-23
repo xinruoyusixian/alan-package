@@ -1,12 +1,11 @@
 <link rel="stylesheet" href="<%=resource%>/css/common.css">
-<%
-    local network_setting = require("luci.model.uci").cursor():get("fwx", "network", "work_mode") == "1" and "lan" or "wan"
-%>
 <script src="<%=resource%>/jquery-3.7.1.min.js"></script>
 <script src="<%=resource%>/echarts.min.js"></script>
 
 <style>
     :root {
+        --fwx-traffic-up: #58a6ff;
+        --fwx-traffic-down: #8b7bff;
         --chart-text-color: #333333;
         --chart-axis-line-color: rgba(0, 0, 0, 0.2);
         --chart-axis-label-color: #666666;
@@ -15,13 +14,13 @@
         --chart-tooltip-bg: rgba(255, 255, 255, 0.95);
         --chart-tooltip-text: #333333;
         --temp-bar-default-gradient: linear-gradient(90deg,#d9eefc,#ff9800);
-        --temp-space-bar-gradient: linear-gradient(90deg,#22c4df,#4ea6f6);
+        --temp-space-bar-gradient: var(--fwx-progress, linear-gradient(90deg,#22c4df,#4ea6f6));
         --storage-bar-gradient: linear-gradient(90deg,#1fc2de,#4ca6fb);
         --storage-bar-shadow: 0 0 10px rgba(66, 214, 255, 0.34);
     }
 
     [data-darkmode="true"] {
-        --temp-space-bar-gradient: linear-gradient(90deg,#a1ecff,#abd5ff);
+        --temp-space-bar-gradient: var(--fwx-progress, linear-gradient(90deg,#a1ecff,#abd5ff));
         --storage-bar-gradient: linear-gradient(90deg,#9deaff,#a6ceff);
         --storage-bar-shadow: 0 0 14px rgba(151, 217, 255, 0.58);
     }
@@ -35,14 +34,14 @@
     }
     .card {
         border-radius: 8px;
-        border: 1px solid rgba(121, 141, 164, 0.36);
+        border: 1px solid var(--fwx-border, rgba(121, 141, 164, 0.36));
         padding: 4px 12px;
         min-height: 200px;
         display: flex;
         flex-direction: column;
     }
     [data-darkmode="true"] .card {
-        border-color: rgba(255, 255, 255, 0.24);
+        border-color: var(--fwx-border, rgba(255, 255, 255, 0.24));
     }
     #active-app-card {
         min-height: auto;
@@ -81,8 +80,8 @@
         padding: 14px 16px 12px;
         border-radius: 12px;
         border: 1px solid rgba(37, 99, 235, 0.28);
-        background: linear-gradient(135deg, rgba(239, 246, 255, 0.98), rgba(219, 234, 254, 0.98));
-        color: #1e40af;
+        background: var(--fwx-dialog, linear-gradient(135deg, rgba(239, 246, 255, 0.98), rgba(219, 234, 254, 0.98)));
+        color: var(--fwx-text, #1e40af);
         font-size: 13px;
         line-height: 1.5;
         box-shadow: 0 16px 32px rgba(29, 78, 216, 0.22);
@@ -95,16 +94,27 @@
         right: 18px;
         width: 12px;
         height: 12px;
-        background: rgba(231, 242, 255, 0.98);
+        background: var(--fwx-dialog, rgba(231, 242, 255, 0.98));
         border-left: 1px solid rgba(37, 99, 235, 0.28);
         border-top: 1px solid rgba(37, 99, 235, 0.28);
         transform: rotate(45deg);
+    }
+    .mode-switch-guide-bubble.by-sidebar {
+        border-color: var(--fwx-outline);
+        box-shadow: var(--panel-shadow);
+    }
+    .mode-switch-guide-bubble.by-sidebar::before {
+        top: 16px;
+        left: -7px;
+        right: auto;
+        border-color: var(--fwx-outline);
+        transform: rotate(-45deg);
     }
     .mode-switch-guide-title {
         font-size: 14px;
         font-weight: 600;
         margin-bottom: 6px;
-        color: #1e3a8a;
+        color: var(--fwx-text, #1e3a8a);
     }
     .mode-switch-guide-text {
         margin: 0;
@@ -115,7 +125,7 @@
     }
     .mode-switch-guide-ok {
         border: 1px solid rgba(37, 99, 235, 0.35);
-        background: #2563eb;
+        background: var(--fwx-action, #2563eb);
         color: #fff;
         border-radius: 8px;
         padding: 6px 14px;
@@ -124,29 +134,29 @@
         line-height: 1.2;
     }
     .mode-switch-guide-ok:hover {
-        background: #1d4ed8;
+        background: var(--fwx-action-hover, #1d4ed8);
     }
     [data-darkmode="true"] .mode-switch-guide-bubble {
         border-color: rgba(147, 197, 253, 0.32);
-        background: linear-gradient(135deg, rgba(30, 41, 59, 0.98), rgba(30, 64, 175, 0.35));
-        color: #dbeafe;
+        background: var(--fwx-dialog, linear-gradient(135deg, rgba(30, 41, 59, 0.98), rgba(30, 64, 175, 0.35)));
+        color: var(--fwx-text, #dbeafe);
         box-shadow: 0 16px 36px rgba(2, 6, 23, 0.55);
     }
     [data-darkmode="true"] .mode-switch-guide-bubble::before {
-        background: rgba(34, 53, 90, 0.98);
+        background: var(--fwx-dialog, rgba(34, 53, 90, 0.98));
         border-left-color: rgba(147, 197, 253, 0.32);
         border-top-color: rgba(147, 197, 253, 0.32);
     }
     [data-darkmode="true"] .mode-switch-guide-title {
-        color: #eff6ff;
+        color: var(--fwx-text, #eff6ff);
     }
     [data-darkmode="true"] .mode-switch-guide-ok {
         border-color: rgba(191, 219, 254, 0.35);
-        background: #3b82f6;
-        color: #eff6ff;
+        background: var(--fwx-action, #3b82f6);
+        color: var(--fwx-on-action, #eff6ff);
     }
     [data-darkmode="true"] .mode-switch-guide-ok:hover {
-        background: #2563eb;
+        background: var(--fwx-action-hover, #2563eb);
     }
     .app-stats-select-wrap {
         display: none !important;
@@ -158,7 +168,7 @@
         line-height: 20px;
         border-radius: 4px;
         padding: 0 18px 0 8px;
-        border: 1px solid rgba(148,163,184,.45);
+        border: 1px solid var(--fwx-outline, rgba(148,163,184,.45));
         background: transparent;
         color: inherit;
         cursor: pointer;
@@ -184,10 +194,10 @@
         min-width: 78px;
         z-index: 20;
         border-radius: 4px;
-        border: 1px solid rgba(148,163,184,.45);
+        border: 1px solid var(--fwx-outline, rgba(148,163,184,.45));
         overflow: hidden;
-        background: #ffffff;
-        color: #1f2937;
+        background: var(--fwx-dialog, #ffffff);
+        color: var(--fwx-text, #1f2937);
     }
     .app-stats-switch.open .app-stats-switch-menu {
         display: block;
@@ -205,25 +215,23 @@
     }
     .app-stats-switch-item:hover,
     .app-stats-switch-item.active {
-        background: #e5e7eb;
-        color: #111827;
+        background: var(--fwx-selected, #e5e7eb);
+        color: var(--fwx-selected-text, #111827);
     }
     [data-darkmode="true"] .app-stats-switch-menu {
-        background: #1f2937;
-        color: #e5e7eb;
-        border-color: #374151;
+        background: var(--fwx-dialog, #1f2937);
+        color: var(--fwx-text, #e5e7eb);
+        border-color: var(--fwx-outline, #374151);
     }
     [data-darkmode="true"] .app-stats-switch-item:hover,
     [data-darkmode="true"] .app-stats-switch-item.active {
-        background: #374151;
-        color: #f3f4f6;
-    }
-    .tab-btn:hover {
+        background: var(--fwx-selected, #374151);
+        color: var(--fwx-selected-text, #f3f4f6);
     }
     .tab-btn.active {
-        background: rgba(59, 130, 246, 0.3);
-        border-color: rgba(59, 130, 246, 0.5);
-        color: #3b82f6;
+        background: var(--fwx-selected, rgba(59, 130, 246, 0.3));
+        border-color: var(--fwx-link, rgba(59, 130, 246, 0.5));
+        color: var(--fwx-selected-text, #3b82f6);
     }
     .top-stats {
         display: grid;
@@ -251,7 +259,7 @@
         box-sizing: border-box;
         padding: 12px 14px;
         gap: 8px;
-        border: 1px solid var(--border-color-medium, #e2e6eb);
+        border: 1px solid var(--fwx-border, var(--border-color-medium, #e2e6eb));
         border-radius: 8px;
         background: var(--background-color-high, #ffffff);
         color: var(--text-color-high, #26313d);
@@ -344,7 +352,7 @@
     [data-darkmode="true"] .top-stats .mini {
         background: var(--background-color-high, #24282e);
         color: var(--text-color-high, #e5e7eb);
-        border-color: var(--border-color-medium, #383e46);
+        border-color: var(--fwx-border, var(--border-color-medium, #383e46));
         box-shadow: none;
     }
     [data-darkmode="true"] .top-stats .stat-label {
@@ -426,14 +434,14 @@
         text-align: right;
     }
     [data-darkmode="true"] .compact-label {
-        color: #bbc7d6;
+        color: var(--fwx-muted, #bbc7d6);
         opacity: 1;
     }
     [data-darkmode="true"] .compact-value {
-        color: #dbe9fb;
+        color: var(--fwx-text, #dbe9fb);
     }
     [data-darkmode="true"] #sys-model {
-        color: #f2f8ff;
+        color: var(--fwx-text, #f2f8ff);
         text-shadow: 0 0 0 rgba(0, 0, 0, 0.01);
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
@@ -479,10 +487,10 @@
         letter-spacing: 0.1px;
     }
     [data-darkmode="true"] #env-storage-card .env-label {
-        color: rgba(215, 228, 244, 0.92);
+        color: var(--fwx-muted, rgba(215, 228, 244, 0.92));
     }
     [data-darkmode="true"] #env-storage-card .env-value {
-        color: #ecf6ff;
+        color: var(--fwx-text, #ecf6ff);
     }
     #sys-model, #sys-cpu-model-name {
         overflow: hidden;
@@ -491,14 +499,14 @@
     }
     .meter { height: 6px; background: rgba(0, 0, 0, 0.08); border-radius: 999px; overflow: hidden; position: relative; }
 
-    [data-darkmode="true"] .meter { background: #141d2a; }
+    [data-darkmode="true"] .meter { background: var(--fwx-track, #141d2a); }
     .bar { height: 100%; width: 0; background: linear-gradient(90deg,#16a34a,#22c55e); position: relative; overflow: hidden; border-radius: 999px; }
     #cpu-temp-bar {
         background: var(--temp-bar-default-gradient);
     }
     #storage-overlay-bar {
-        background: var(--storage-bar-gradient);
-        box-shadow: var(--storage-bar-shadow);
+        background: var(--fwx-progress, var(--storage-bar-gradient));
+        box-shadow: var(--fwx-storage-shadow, var(--storage-bar-shadow));
     }
     #port-status-card {
         gap: 8px;
@@ -520,19 +528,19 @@
     .port-icon {
         width: 34px;
         height: 34px;
-        color: #6b7280;
+        color: var(--fwx-port-idle, #6b7280);
         background: currentColor;
         -webkit-mask: url("<%=resource%>/icons/ethernet-port.svg") center / contain no-repeat;
         mask: url("<%=resource%>/icons/ethernet-port.svg") center / contain no-repeat;
     }
     .port-item.port-up.port-speed-high .port-icon {
-        color: #f1d950;
+        color: var(--fwx-port-fast, #f1d950);
     }
     .port-item.port-up.port-speed-mid .port-icon {
-        color: #18b12c;
+        color: var(--fwx-port-normal, #18b12c);
     }
     .port-item.port-up.port-speed-low .port-icon {
-        color: #08ecec;
+        color: var(--fwx-port-slow, #08ecec);
     }
     .port-name {
         max-width: 100%;
@@ -585,11 +593,16 @@
         gap: 0;
     }
     
+    .running-metrics {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        font-variant-numeric: tabular-nums;
+    }
     .circular-progress {
         display: flex;
         flex-direction: column;
         align-items: center;
-        justify-content: center;
         position: relative;
     }
     .circular-progress-wrapper {
@@ -598,28 +611,48 @@
         width: 85px;
         height: 85px;
     }
-    .circular-progress svg {
+    .circular-progress-wrapper svg {
         width: 85px;
         height: 85px;
         transform: rotate(-90deg);
     }
     .circular-progress-label {
-        margin-top: 10px;
+        margin-top: 4px;
         font-size: 13px;
         text-align: center;
     }
+    .running-detail {
+        margin-top: 3px;
+        font-size: 12px;
+        line-height: 18px;
+        color: var(--text-color-medium, inherit);
+        text-align: center;
+        white-space: nowrap;
+    }
+    .right-col #running-status-card .circular-progress-label {
+        order: -1;
+        margin: 0 0 5px;
+        line-height: 20px;
+        font-weight: 600;
+        color: var(--fwx-text, inherit);
+    }
+    .right-col .running-detail {
+        margin-top: 5px;
+        color: var(--fwx-muted, var(--text-color-medium, inherit));
+    }
     .circular-progress .progress-ring-bg {
         fill: none;
-        stroke: rgba(0, 0, 0, 0.1); 
+        stroke: var(--fwx-track, rgba(0, 0, 0, 0.1));
         stroke-width: 7;
     }
     
     [data-darkmode="true"] .circular-progress .progress-ring-bg {
-        stroke: rgba(132, 153, 182, 0.22);
+        stroke: var(--fwx-track, rgba(132, 153, 182, 0.22));
     }
     .circular-progress .progress-ring {
         fill: none;
         stroke-width: 7;
+        stroke-dasharray: 0 220;
         stroke-linecap: round;
         transition: stroke-dashoffset 0.5s ease;
     }
@@ -700,7 +733,7 @@
     }
     .right-col .mini {
         position: relative;
-        border: 1px solid rgba(121, 141, 164, 0.36);
+        border: 1px solid var(--fwx-border, rgba(121, 141, 164, 0.36));
         border-radius: 14px;
         overflow: hidden;
         padding-left: 13px;
@@ -723,7 +756,7 @@
         font-weight: 400;
     }
     .right-col .circular-progress-text {
-        font-weight: 400;
+        font-size: 16px;
     }
     #sys-info-card .compact-kv {
         gap: 0;
@@ -733,20 +766,52 @@
         padding-bottom: 6px;
     }
     [data-darkmode="true"] .right-col .mini {
-        background: rgba(255,255,255,0.03);
-        border: 1px solid rgba(255, 255, 255, 0.24);
+        background: var(--fwx-surface, rgba(255,255,255,0.03));
+        border: 1px solid var(--fwx-border, rgba(255, 255, 255, 0.24));
         box-shadow: none;
     }
     [data-darkmode="true"] .right-col .mini-title {
-        color: #e5eefc;
+        color: var(--fwx-text, #e5eefc);
     }
     [data-darkmode="true"] #running-status-card .circular-progress-text {
-        color: #e6f0ff;
+        color: var(--fwx-text, #e6f0ff);
     }
-    [data-darkmode="true"] #running-status-card .circular-progress-label {
-        color: rgba(221, 234, 250, 0.92);
+    [data-darkmode="true"] .dashboard_mobile #running-status-card .circular-progress-label {
+        color: var(--fwx-muted, rgba(221, 234, 250, 0.92));
     }
     .spark { height: 70px; }
+    .user-traffic-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        margin-bottom: 2px;
+    }
+    .user-traffic-heading h3 { margin: 0; }
+    .user-traffic-legend {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-inline-start: auto;
+        font-size: 12px;
+        line-height: 1.5;
+        color: var(--text-color-medium, var(--fwx-muted, inherit));
+    }
+    .user-traffic-legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+    }
+    .user-traffic-legend span::before {
+        content: '';
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+    }
+    .user-traffic-legend .traffic-up::before { background: var(--fwx-traffic-up); }
+    .user-traffic-legend .traffic-down::before { background: var(--fwx-traffic-down); }
     .user-traffic-list {
         display: flex;
         flex-direction: column;
@@ -770,9 +835,9 @@
         color: var(--text-color-medium, #6b7280);
         font-variant-numeric: tabular-nums;
     }
-    .user-traffic-list .user-traffic-row:nth-child(1) .user-traffic-rank { color: #3b82f6; }
-    .user-traffic-list .user-traffic-row:nth-child(2) .user-traffic-rank { color: #06b6d4; }
-    .user-traffic-list .user-traffic-row:nth-child(3) .user-traffic-rank { color: #f59e0b; }
+    .user-traffic-list .user-traffic-row:nth-child(1) .user-traffic-rank { color: var(--fwx-link, #3b82f6); }
+    .user-traffic-list .user-traffic-row:nth-child(2) .user-traffic-rank { color: var(--fwx-online, #06b6d4); }
+    .user-traffic-list .user-traffic-row:nth-child(3) .user-traffic-rank { color: var(--fwx-pending, #f59e0b); }
     .user-traffic-avatar {
         display: flex;
         align-items: center;
@@ -802,14 +867,19 @@
     .user-traffic-track {
         height: 5px;
         border-radius: 3px;
-        background: rgba(121, 141, 164, 0.16);
+        background: var(--fwx-track, rgba(121, 141, 164, 0.16));
         overflow: hidden;
     }
     .user-traffic-fill {
         display: block;
         height: 100%;
         border-radius: inherit;
-        background: #3b82f6;
+        background: var(--text-color-low, #8290a6);
+    }
+    #bar-user-traffic .user-traffic-fill.is-split {
+        background: linear-gradient(to right,
+            var(--fwx-traffic-up) var(--upload-share),
+            var(--fwx-traffic-down) var(--upload-share));
     }
     .user-traffic-total {
         font-size: 12px;
@@ -826,7 +896,7 @@
     }
     .user-traffic-tooltip .tooltip-value { min-width: 0; }
     .user-traffic-row:focus-visible {
-        outline: 2px solid #3b82f6;
+        outline: 2px solid var(--fwx-link, #3b82f6);
         outline-offset: 3px;
     }
     [data-darkmode="true"] .user-traffic-row { color: var(--text-color-high, #e5e7eb); }
@@ -979,10 +1049,10 @@
         white-space: nowrap;
     }
     .active-url-item.www-highlight .active-url-url {
-        color: #22c55e;
+        color: var(--fwx-online, #22c55e);
     }
     .tooltip {
-        --tooltip-bg: rgba(20, 29, 41, 0.96);
+        --tooltip-bg: var(--fwx-dialog, rgba(20, 29, 41, 0.96));
         --tooltip-border: rgba(118, 136, 160, 0.34);
         --tooltip-label-color: rgba(194, 210, 228, 0.78);
         --tooltip-value-color: rgba(229, 238, 250, 0.94);
@@ -991,7 +1061,7 @@
     .tooltip {
         position: absolute;
         background: var(--tooltip-bg);
-        border: 1px solid var(--tooltip-border);
+        border: 1px solid var(--fwx-border, var(--tooltip-border));
         border-radius: 8px;
         padding: 12px;
         min-width: 280px;
@@ -1003,7 +1073,7 @@
         display: none;
     }
     :root:not([data-darkmode="true"]) .tooltip {
-        --tooltip-bg: #ffffff;
+        --tooltip-bg: var(--fwx-dialog, #ffffff);
         --tooltip-border: rgba(151, 166, 183, 0.42);
         --tooltip-label-color: rgba(90, 106, 124, 0.86);
         --tooltip-value-color: rgba(32, 45, 62, 0.95);
@@ -1095,12 +1165,12 @@
         margin-bottom: 0;
     }
     .tooltip-label {
-        color: var(--tooltip-label-color);
+        color: var(--fwx-muted, var(--tooltip-label-color));
         min-width: 90px;
         margin-right: 8px;
     }
     .tooltip-value {
-        color: var(--tooltip-value-color);
+        color: var(--fwx-text, var(--tooltip-value-color));
         flex: 1;
     }
     
@@ -1355,7 +1425,7 @@
 <div class="dash">
     <div>
         <div class="top-stats">
-            <a class="mini" href="<%=url('admin/fwx_network/' .. network_setting)%>">
+            <a class="mini" href="<%=url('admin/fwx_network/interfaces')%>">
                 <div class="stat-head">
                     <span class="stat-label"><%:Internet Status%></span>
                     <span class="stat-icon icon-sphere" aria-hidden="true"></span>
@@ -1388,7 +1458,7 @@
                     <span class="stat-label"><%:Today Traffic%></span>
                     <span class="stat-icon icon-flow" aria-hidden="true"></span>
                 </div>
-                <div id="mini-traffic" class="top-stat-value">0MB</div>
+                <div id="mini-traffic" class="top-stat-value"><span class="stat-amount">0</span><span class="stat-unit">MB</span></div>
             </a>
         </div>
 
@@ -1412,15 +1482,21 @@
                     <h3 style="margin:0;"><%:App Duration Statistics%></h3>
                     <span class="app-stats-select-wrap">
                         <select id="app-stats-select" class="app-stats-select">
-                            <option value="hourly">近一小时</option>
-                            <option value="daily" selected>今日</option>
+                            <option value="hourly" selected>近一小时</option>
+                            <option value="daily">今日</option>
                         </select>
                     </span>
                 </div>
                 <div id="pie-app" class="chart-container"></div>
             </div>
             <div class="card" id="bar-user-traffic-card">
-                <h3><%:Today's Traffic Ranking%></h3>
+                <div class="user-traffic-heading">
+                    <h3><%:Today's Traffic Ranking%></h3>
+                    <div class="user-traffic-legend">
+                        <span class="traffic-up"><%:Upload%></span>
+                        <span class="traffic-down"><%:Download%></span>
+                    </div>
+                </div>
                 <div id="bar-user-traffic" class="user-traffic-list"></div>
             </div>
 
@@ -1467,40 +1543,44 @@
             </div>
         </div>
         <div class="mini" id="running-status-card">
-            <div style="font-weight:400; margin-bottom:10px;"><%:Running Status%></div>
+            <div style="font-weight:400;"><%:Running Status%></div>
             
             <svg style="position:absolute; width:0; height:0;">
                 <defs>
                     <linearGradient id="cpuGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" style="stop-color:#26f7de;stop-opacity:1" />
-                        <stop offset="100%" style="stop-color:#17d8ff;stop-opacity:1" />
+                        <stop offset="0%" style="stop-color:var(--fwx-cpu, #26f7de);stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:var(--fwx-cpu, #17d8ff);stop-opacity:1" />
                     </linearGradient>
                     <linearGradient id="memGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" style="stop-color:#74e3ff;stop-opacity:1" />
-                        <stop offset="100%" style="stop-color:#56b9ff;stop-opacity:1" />
+                        <stop offset="0%" style="stop-color:var(--fwx-download, #74e3ff);stop-opacity:1" />
+                        <stop offset="100%" style="stop-color:var(--fwx-download, #56b9ff);stop-opacity:1" />
                     </linearGradient>
                 </defs>
             </svg>
             
-            <div style="display:flex; gap:20px; justify-content:space-around; align-items:flex-start;">
+            <div class="running-metrics">
                 <div class="circular-progress cpu">
                     <div class="circular-progress-wrapper">
-                        <svg>
+                        <svg viewBox="0 0 85 85" aria-hidden="true">
                             <circle class="progress-ring-bg" cx="42.5" cy="42.5" r="35"></circle>
                             <circle class="progress-ring" cx="42.5" cy="42.5" r="35" id="cpu-ring"></circle>
                         </svg>
-                        <div class="circular-progress-text" id="cpu-text">0%</div>
+                        <div class="circular-progress-text" id="cpu-text">--</div>
+                    </div>
+                    <div class="running-detail" title="<%:1 min load%>">
+                        <span id="cpu-cores">--</span> &middot; <span id="cpu-load">--</span>
                     </div>
                     <div class="circular-progress-label">CPU</div>
                 </div>
                 <div class="circular-progress mem">
                     <div class="circular-progress-wrapper">
-                        <svg>
+                        <svg viewBox="0 0 85 85" aria-hidden="true">
                             <circle class="progress-ring-bg" cx="42.5" cy="42.5" r="35"></circle>
                             <circle class="progress-ring" cx="42.5" cy="42.5" r="35" id="mem-ring"></circle>
                         </svg>
-                        <div class="circular-progress-text" id="mem-text">0%</div>
+                        <div class="circular-progress-text" id="mem-text">--</div>
                     </div>
+                    <div class="running-detail" id="mem-usage" title="<%:Used%> / <%:Total%>">-- / --</div>
                     <div class="circular-progress-label"><%:Memory%></div>
                 </div>
             </div>
@@ -1699,12 +1779,12 @@
         $text.text(p + "%");
     }
     
-    function formatMemory(memKB) {
+    function formatMemory(memKB, separator) {
         var memMB = memKB / 1024;
         if(memMB >= 1024) {
-            return (memMB / 1024).toFixed(2) + 'GB';
+            return (memMB / 1024).toFixed(2) + (separator || '') + 'GB';
         } else {
-            return Math.round(memMB) + 'MB';
+            return Math.round(memMB) + (separator || '') + 'MB';
         }
     }
     
@@ -1717,24 +1797,6 @@
         }
     }
     
-    function setMemCircularProgress(ringId, textId, val, totalKB){
-        var $ring = $('#' + ringId);
-        var $text = $('#' + textId);
-        var p = pct(val);
-        
-        var radius = 35;
-        var circumference = 2 * Math.PI * radius;
-        
-        var offset = circumference - (p / 100) * circumference;
-        $ring.css({
-            'stroke-dasharray': circumference,
-            'stroke-dashoffset': offset
-        });
-        
-        var usedKB = Math.round((p / 100) * totalKB);
-        $text.text(formatMemory(usedKB));
-    }
-
     function randomWalk(cur, step){
         var n = cur + (Math.random() - 0.5) * step;
         return Math.max(0, n);
@@ -1747,17 +1809,22 @@
             /Android|iPhone|iPod|Mobile/i.test(navigator.userAgent || '');
     }
 
-    function fetchDashboardCommon(){
-        new XHR().get('<%=url("admin/dashboard_api/get_dashboard_common")%>', null, function(x, data){
-            if(data){
-                try {
-                    var json = typeof data === 'string' ? JSON.parse(data) : data;
-                    updateDashboardData(json);
-                } catch(e) {
-                    console.error('Failed to parse dashboard data:', e);
-                }
+    function dashboardRequest(url, options) {
+        return L.Request.request(url, Object.assign({ method: 'GET' }, options)).then(function(response) {
+            if (!response.ok) {
+                throw new Error('HTTP ' + response.status);
             }
+            var data = response.json();
+            return typeof data === 'string' ? JSON.parse(data) : data;
         });
+    }
+
+    function fetchDashboardCommon(){
+        dashboardRequest('<%=url("admin/dashboard_api/get_dashboard_common")%>')
+            .then(updateDashboardData)
+            .catch(function(e) {
+                console.error('Failed to load dashboard data:', e);
+            });
     }
 
     function fetchInitStatusOnce(){
@@ -1765,60 +1832,38 @@
             return;
         }
         initStatusFetched = true;
-        new XHR().get('<%=url("admin/dashboard_api/get_init_status")%>', null, function(x, data){
-            if(!data){
-                return;
-            }
-            try {
-                var json = typeof data === 'string' ? JSON.parse(data) : data;
-                shouldShowModeSwitchGuide = parseInt(json.init_status, 10) === 0;
-                updateModeSwitchGuide();
-            } catch(e) {
-                console.error('Failed to parse init status data:', e);
-            }
+        dashboardRequest('<%=url("admin/dashboard_api/get_init_status")%>').then(function(data) {
+            shouldShowModeSwitchGuide = parseInt(data.init_status, 10) === 0;
+            updateModeSwitchGuide();
+        }).catch(function(e) {
+            console.error('Failed to load init status:', e);
         });
     }
-    
+
     function fetchDashboardData(){
-        if(isRenderingHosts) {
+        if (isRenderingHosts) {
             return;
         }
-        
-        new XHR().get('<%=url("admin/dashboard_api/get_daily_top_users")%>', null, function(x, data){
-            if(data){
-                try {
-                    var json = typeof data === 'string' ? JSON.parse(data) : data;
-                    updateUserTrafficChart(json);
-                } catch(e) {
-                    console.error('Failed to parse user traffic data:', e);
-                }
-            }
-        });
-        
-        new XHR().get('<%=url("admin/dashboard_api/get_active_users")%>?count=8', null, function(x, data){
-            if(data){
-                try {
-                    var json = typeof data === 'string' ? JSON.parse(data) : data;
-                    if(json && json.users && Array.isArray(json.users)) {
-                        activeUsersData = json.users;
-                        cacheUsersByMac(activeUsersData);
-                        renderClientList();
-                    } else {
-                        activeUsersData = [];
-                        renderClientList();
-                    }
-                } catch(e) {
-                    console.error('Failed to parse active users data:', e);
-                    activeUsersData = [];
-                    renderClientList();
-                }
-            } else {
-                activeUsersData = [];
-                renderClientList();
-            }
+
+        dashboardRequest('<%=url("admin/dashboard_api/get_daily_top_users")%>')
+            .then(updateUserTrafficChart)
+            .catch(function(e) {
+                console.error('Failed to load user traffic data:', e);
+            });
+
+        dashboardRequest('<%=url("admin/dashboard_api/get_active_users")%>', {
+            query: { count: 8 }
+        }).then(function(data) {
+            activeUsersData = data && Array.isArray(data.users) ? data.users : [];
+            cacheUsersByMac(activeUsersData);
+            renderClientList();
+        }).catch(function(e) {
+            console.error('Failed to load active users:', e);
+            activeUsersData = [];
+            renderClientList();
         });
     }
-    
+
     function isEmptyValue(value) {
         return value === undefined || value === null || value === '' || value === '0.0.0.0';
     }
@@ -2031,24 +2076,37 @@
             return;
         }
         initStatusSetting = true;
-        new XHR().post('<%=url("admin/dashboard_api/set_init_status")%>', {}, function() {
+        dashboardRequest('<%=url("admin/dashboard_api/set_init_status")%>', {
+            method: 'POST',
+            query: { token: L.env.token }
+        }).catch(function(e) {
+            console.error('Failed to save init status:', e);
+        }).finally(function() {
             initStatusSetting = false;
         });
     }
 
     function positionModeSwitchGuideBubble() {
-        var $btn = $('.top-mode-menu .top-more-button');
+        var $btn = $('#theme-sidebar .sidebar-mode:visible');
+        var bySidebar = $btn.length > 0;
+        if (!bySidebar) $btn = $('.top-mode-menu .top-more-button:visible');
         var $bubble = $('#mode-switch-guide-bubble');
         if (!$btn.length || !$bubble.length) {
+            $bubble.hide();
             return false;
         }
         var rect = $btn[0].getBoundingClientRect();
+        $bubble.toggleClass('by-sidebar', bySidebar).show();
         var bubbleWidth = $bubble.outerWidth() || 220;
         var left = rect.left + rect.width - bubbleWidth;
         if (left < 8) {
             left = 8;
         }
         var top = rect.bottom + 10;
+        if (bySidebar) {
+            left = rect.right + 12;
+            top = rect.top + rect.height / 2 - 22;
+        }
         $bubble.css({
             left: left + 'px',
             top: top + 'px'
@@ -2081,7 +2139,9 @@
         }
 
         if (!positionModeSwitchGuideBubble()) {
-            if (modeSwitchGuideRetryCount < MODE_SWITCH_GUIDE_MAX_RETRY) {
+            if (modeSwitchGuideRetryCount >= MODE_SWITCH_GUIDE_MAX_RETRY) {
+                removeModeSwitchGuideBubble();
+            } else {
                 modeSwitchGuideRetryCount++;
                 setTimeout(function() {
                     updateModeSwitchGuide();
@@ -2213,19 +2273,30 @@
             var todayUp = parseInt(sys.flow.today_up) || 0; // KB
             var todayDown = parseInt(sys.flow.today_down) || 0; // KB
             var totalFlowKB = todayUp + todayDown;
-            var trafficDisplay = formatTraffic(totalFlowKB * 1024);
-            $('#mini-traffic').text(trafficDisplay).attr('title', trafficDisplay);
+            var trafficParts = formatTraffic(totalFlowKB * 1024, ' ').split(' ');
+            var $traffic = $('#mini-traffic').attr('title', trafficParts.join(' '));
+            $traffic.find('.stat-amount').text(trafficParts[0]);
+            $traffic.find('.stat-unit').text(trafficParts[1]);
         }
         
-        if(sys.cpu !== undefined){
-            var cpuVal = parseFloat(sys.cpu) || 0;
-            setCircularProgress('cpu-ring','cpu-text',cpuVal);
+        var cpuVal = parseFloat(sys.cpu);
+        if (Number.isFinite(cpuVal) && cpuVal >= 0) {
+            setCircularProgress('cpu-ring', 'cpu-text', cpuVal);
         }
-        if(sys.total_mem !== undefined && sys.used_mem !== undefined){
-            var memTotal = parseInt(sys.total_mem) || 256;
-            var memUsed = parseInt(sys.used_mem) || 0;
-            var memPercent = memTotal > 0 ? (memUsed / memTotal * 100) : 0;
-            setMemCircularProgress('mem-ring','mem-text',memPercent, memTotal);
+        if (Number.isInteger(sys.cpu_cores) && sys.cpu_cores > 0) {
+            $('#cpu-cores').text(sys.cpu_cores + ' ' + (sys.cpu_cores === 1 ? '<%:Core%>' : '<%:Cores%>'));
+        }
+        if (Number.isFinite(sys.load_1m) && sys.load_1m >= 0) {
+            $('#cpu-load').text(sys.load_1m.toFixed(2));
+        }
+        var memTotal = parseInt(sys.total_mem, 10);
+        var memUsed = parseInt(sys.used_mem, 10);
+        if (memTotal > 0 && memUsed >= 0 && memUsed <= memTotal) {
+            setCircularProgress('mem-ring', 'mem-text', memUsed / memTotal * 100);
+            var used = formatMemory(memUsed, ' ').split(' ');
+            var total = formatMemory(memTotal, ' ').split(' ');
+            var usedLabel = used[1] === total[1] ? used[0] : used.join(' ');
+            $('#mem-usage').text(usedLabel + ' / ' + total.join(' '));
         }
         
         var $envCard = $('#env-storage-card');
@@ -2299,29 +2370,30 @@
                 switch(net.internet) {
                     case 0:
                         statusText = _Connected;
-                        statusColor = '#22c55e'; 
+                        statusColor = 'var(--fwx-online, #22c55e)';
                         break;
                     case 1:
                         statusText = _Disconnected;
-                        statusColor = '#ef4444'; 
+                        statusColor = 'var(--fwx-offline, #ef4444)';
                         break;
                     case 2:
                         statusText = _NoCable;
-                        statusColor = '#f59e0b'; 
+                        statusColor = 'var(--fwx-pending, #f59e0b)';
                         break;
                     case 3:
                         statusText = _DialFailed;
-                        statusColor = '#ef4444'; 
+                        statusColor = 'var(--fwx-offline, #ef4444)';
                         break;
                     default:
                         statusText = _Unknown;
-                        statusColor = '#6b7280'; 
+                        statusColor = 'var(--fwx-muted, #6b7280)';
                 }
                 if(String(net.internet_check_status) === '0') {
                     statusText = _Checking;
-                    statusColor = '#f59e0b';
+                    statusColor = 'var(--fwx-pending, #f59e0b)';
                 }
                 $internetStatusEl.text(statusText).attr('title', statusText).css('color', statusColor);
+                $internetStatusEl.closest('.mini').css('--stat-icon-color', statusColor);
             }
         }
         
@@ -2341,27 +2413,20 @@
             updateInterfaceTraffic(traffic);
         }
         
-        updateActiveHosts((hosts.list || []).slice(0, 8));
+        updateActiveHosts(hosts.list);
     }
     
     function formatUptime(seconds){
         var days = Math.floor(seconds / 86400);
         var hours = Math.floor((seconds % 86400) / 3600);
         var minutes = Math.floor((seconds % 3600) / 60);
-        var secs = seconds % 60;
         var result = [];
         if(days > 0) result.push(days + 'd');
         if(hours > 0) result.push(hours + 'h');
         if(minutes > 0) result.push(minutes + 'm');
-        result.push(secs + 's');
+        if(seconds < 3600) result.push((seconds % 60) + 's');
         return result.length > 0 ? result.join(' ') : '0s';
     }
-    
-    var cpu=18, mem=42;
-    var memTotalMB = 512; 
-    
-    setCircularProgress('cpu-ring','cpu-text',cpu);
-    setMemCircularProgress('mem-ring','mem-text',mem, memTotalMB);
     
     setBar('storage-overlay-bar','',0);
     
@@ -2413,25 +2478,29 @@
     }
 
     var TRAFFIC_SAMPLE_POINTS = 60;
+    var WAN_MAX_SHIFT = 3, WAN_SLIDE_MS = 900;
+    var wanReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var wanSlideTimer = null;
     var FWX_ECHART_RENDERER = 'svg';
     var pieApp = echarts.init($('#pie-app')[0], null, { renderer: FWX_ECHART_RENDERER });
     var lineWan = echarts.init($('#line-wan')[0], null, { renderer: FWX_ECHART_RENDERER });
 
 
 
-    function getCSSVariable(name, defaultValue) {
-        var root = document.documentElement;
-        var value = getComputedStyle(root).getPropertyValue(name).trim();
-        return value || defaultValue;
+    // Palettes are comma-separated hex colors. ECharts needs resolved values.
+    function getPalette(name, fallback) {
+        var colors = getRootCssVar(name, '');
+        return colors ? colors.split(/\s*,\s*/) : fallback;
     }
     
-    var darkText = getCSSVariable('--chart-text-color', '#333333');
-    var axisLineColor = getCSSVariable('--chart-axis-line-color', 'rgba(0,0,0,0.2)');
-    var axisLabelColor = getCSSVariable('--chart-axis-label-color', '#666666');
-    var splitLineColor = getCSSVariable('--chart-split-line-color', 'rgba(0,0,0,0.08)');
-    var splitLineDashedColor = getCSSVariable('--chart-split-line-dashed-color', 'rgba(0,0,0,0.15)');
-    var tooltipBg = getCSSVariable('--chart-tooltip-bg', 'rgba(255,255,255,0.95)');
-    var tooltipText = getCSSVariable('--chart-tooltip-text', '#333333');
+    var darkText = getRootCssVar('--chart-text-color', '#333333');
+    var axisLineColor = getRootCssVar('--chart-axis-line-color', 'rgba(0,0,0,0.2)');
+    var axisLabelColor = getRootCssVar('--chart-axis-label-color', '#666666');
+    var splitLineColor = getRootCssVar('--chart-split-line-color', 'rgba(0,0,0,0.08)');
+    var splitLineDashedColor = getRootCssVar('--chart-split-line-dashed-color', 'rgba(0,0,0,0.15)');
+    var tooltipBg = getRootCssVar('--chart-tooltip-bg', 'rgba(255,255,255,0.95)');
+    var tooltipText = getRootCssVar('--chart-tooltip-text', '#333333');
+    var tooltipBorder = getRootCssVar('--fwx-border', undefined);
     
     var axis = { 
         lineStyle:{color:axisLineColor}, 
@@ -2439,7 +2508,7 @@
         axisLine:{lineStyle:{color:axisLineColor}}, 
         splitLine:{lineStyle:{color:splitLineColor}} 
     };
-    var palette = [
+    var palette = getPalette('--fwx-chart-palette', [
         '#58a6ff',
         '#8b5cf6',
         '#72b7a1',
@@ -2452,10 +2521,11 @@
         '#c79abb',
         '#fda4af',
         '#14b8a6'
-    ];
+    ]);
 
     
-    var currentAppStatsType = 'daily';
+    var defaultAppStatsType = $('#app-stats-select option[selected]').val() || 'hourly';
+    var currentAppStatsType = defaultAppStatsType;
     
     var appStatsData = {
         hourly: null,
@@ -2469,6 +2539,7 @@
         tooltip:{
             trigger:'item', 
             backgroundColor: tooltipBg,
+            borderColor: tooltipBorder,
             textStyle: { color: tooltipText },
             formatter: function(params) {
                 var name = params.name || _Unknown;
@@ -2533,51 +2604,24 @@
     
 
     function fetchAppTypeStats(type) {
-        type = type || 'hourly';
-        
-
-        if (appStatsData[type]) {
-            updateAppTypeStatsChart(appStatsData[type]);
-            return;
-        }
-        
-        var url = '<%=url("admin/dashboard_api/get_app_type_stats")%>?type=' + type;
-        new XHR().get(url, null, function(x, data) {
-            if (data) {
-                try {
-                    var json = typeof data === 'string' ? JSON.parse(data) : data;
-                    appStatsData[type] = json;
-                    if (currentAppStatsType === type) {
-                        updateAppTypeStatsChart(json);
-                    }
-                } catch(e) {
-                    console.error('Failed to parse app type stats data:', e);
-                }
+        dashboardRequest('<%=url("admin/dashboard_api/get_app_type_stats")%>', {
+            query: { type: type }
+        }).then(function(data) {
+            appStatsData[type] = data;
+            if (currentAppStatsType === type) {
+                updateAppTypeStatsChart(data);
             }
+        }).catch(function(e) {
+            console.error('Failed to load app type stats:', type, e);
         });
     }
-    
+
     function fetchAllAppTypeStats() {
-        ['hourly', 'daily'].forEach(function(type) {
-            var url = '<%=url("admin/dashboard_api/get_app_type_stats")%>?type=' + type;
-            new XHR().get(url, null, function(x, data) {
-                if (data) {
-                    try {
-                        var json = typeof data === 'string' ? JSON.parse(data) : data;
-                        appStatsData[type] = json;
-                        if (currentAppStatsType === type) {
-                            updateAppTypeStatsChart(json);
-                        }
-                    } catch(e) {
-                        console.error('Failed to parse app type stats data:', e);
-                    }
-                }
-            });
-        });
+        ['hourly', 'daily'].forEach(fetchAppTypeStats);
     }
-    
+
     $('#app-stats-select').on('change', function() {
-        var type = $(this).val() || 'daily';
+        var type = $(this).val() || defaultAppStatsType;
         currentAppStatsType = type;
         if (appStatsData[type]) {
             updateAppTypeStatsChart(appStatsData[type]);
@@ -2592,10 +2636,10 @@
             return;
         }
         var $switch = $('<span id="app-stats-switch" class="app-stats-switch">' +
-            '<button type="button" id="app-stats-switch-btn" class="app-stats-switch-btn">今日</button>' +
+            '<button type="button" id="app-stats-switch-btn" class="app-stats-switch-btn"></button>' +
             '<div id="app-stats-switch-menu" class="app-stats-switch-menu">' +
-            '<button type="button" class="app-stats-switch-item" data-type="hourly">近一小时</button>' +
-            '<button type="button" class="app-stats-switch-item active" data-type="daily">今日</button>' +
+            '<button type="button" class="app-stats-switch-item" data-stats-period="hourly">近一小时</button>' +
+            '<button type="button" class="app-stats-switch-item" data-stats-period="daily">今日</button>' +
             '</div>' +
             '</span>');
 
@@ -2605,9 +2649,10 @@
             var label = type === 'hourly' ? '近一小时' : '今日';
             $('#app-stats-switch-btn').text(label);
             $('#app-stats-switch-menu .app-stats-switch-item').removeClass('active');
-            $('#app-stats-switch-menu .app-stats-switch-item[data-type="' + type + '"]').addClass('active');
+            $('#app-stats-switch-menu .app-stats-switch-item[data-stats-period="' + type + '"]').addClass('active');
         };
-        updateSwitch(currentAppStatsType || 'daily');
+        $native.val(currentAppStatsType);
+        updateSwitch(currentAppStatsType);
 
         $(document).on('click', '#app-stats-switch-btn', function(e) {
             e.preventDefault();
@@ -2617,7 +2662,7 @@
         $(document).on('click', '#app-stats-switch-menu .app-stats-switch-item', function(e) {
             e.preventDefault();
             e.stopPropagation();
-            var type = $(this).data('type') || 'daily';
+            var type = $(this).attr('data-stats-period') || defaultAppStatsType;
             updateSwitch(type);
             $('#app-stats-switch').removeClass('open');
             $native.val(type).trigger('change');
@@ -2827,7 +2872,7 @@
                 interval: interval,
                 max: suggestedMax
             },
-            series:[{data:up},{data:down}] 
+            series: wanSeriesData() 
         });
         
         updateWanRealtimeRate(curUp, curDown);
@@ -2858,17 +2903,96 @@
             $downRate.text(formatRate(downBytes));
         }
     }
+    var uploadColor = getRootCssVar('--fwx-traffic-up', '#58a6ff');
+    var downloadColor = getRootCssVar('--fwx-traffic-down', '#8b7bff');
+    var pointBorder = getRootCssVar('--card-background', tooltipBg);
+
+    function wanPoint(values, color) {
+        var last = values.length - 1;
+        return {
+            silent: true,
+            animation: false,
+            symbol: 'circle',
+            symbolSize: 7,
+            label: { show: false },
+            itemStyle: { color: color, borderColor: pointBorder, borderWidth: 1 },
+            data: !dashboard_media.matches && last >= 0 ? [{ coord: [last, values[last]] }] : []
+        };
+    }
+
+    function wanSeriesData() {
+        return [
+            { data: up, animation: false, markPoint: wanPoint(up, uploadColor) },
+            { data: down, animation: false, markPoint: wanPoint(down, downloadColor) }
+        ];
+    }
+
+    // A 3 s dashboard refresh can advance the 2 s samples by more than one slot.
+    // The API has no timestamps, so require both series to share the same overlap.
+    function wanSampleShift(nextUp, nextDown) {
+        if (document.hidden || wanReducedMotion.matches || up.length !== TRAFFIC_SAMPLE_POINTS)
+            return 0;
+        for (var shift = 1; shift <= WAN_MAX_SHIFT; shift++) {
+            var i = shift;
+            while (i < up.length && up[i] === nextUp[i - shift] && down[i] === nextDown[i - shift])
+                i++;
+            if (i === up.length) return shift;
+        }
+        return 0;
+    }
+
+    function finishWanSlide() {
+        if (wanSlideTimer === null) return;
+        clearTimeout(wanSlideTimer);
+        wanSlideTimer = null;
+        lineWan.setOption({
+            xAxis: { min: 0, max: TRAFFIC_SAMPLE_POINTS - 1 },
+            series: wanSeriesData()
+        });
+    }
+
+    function updateWanChart(nextUp, nextDown, shift) {
+        finishWanSlide();
+        var interval = calculateYAxisInterval(Math.max.apply(Math, nextUp.concat(nextDown)));
+        var axis = { interval: interval, max: interval * 6 };
+        var outgoingUp = up.slice(0, shift), outgoingDown = down.slice(0, shift);
+        up = nextUp;
+        down = nextDown;
+        if (!shift) {
+            lineWan.setOption({ yAxis: axis, series: wanSeriesData() });
+            return;
+        }
+
+        // Stage the new samples past the right edge, then move the visible window.
+        // Each point keeps its value, so the lines and fills move together horizontally.
+        lineWan.setOption({
+            yAxis: axis,
+            series: [
+                { data: outgoingUp.concat(up), animation: false, markPoint: { data: [] } },
+                { data: outgoingDown.concat(down), animation: false, markPoint: { data: [] } }
+            ]
+        });
+        var slide = { animation: true, animationDurationUpdate: WAN_SLIDE_MS, animationEasingUpdate: 'cubicOut' };
+        lineWan.setOption({
+            xAxis: { min: shift, max: TRAFFIC_SAMPLE_POINTS - 1 + shift },
+            series: [slide, slide]
+        });
+        wanSlideTimer = setTimeout(finishWanSlide, WAN_SLIDE_MS + 50);
+    }
+
     var x = [], up = [], down = [], curUp = 2e7, curDown = 5e7; // bytes/s
-    for (var i=0;i<TRAFFIC_SAMPLE_POINTS;i++){ x.push(i - (TRAFFIC_SAMPLE_POINTS - 1)); }
+    for (var i = 0; i < TRAFFIC_SAMPLE_POINTS + WAN_MAX_SHIFT; i++)
+        x.push(i - (TRAFFIC_SAMPLE_POINTS - 1));
     lineWan.setOption({
         backgroundColor: 'transparent',
-        color: ['#58a6ff', '#8b7bff'],
+        color: [uploadColor, downloadColor],
         textStyle:{ color: axisLabelColor },
         animation: false,
         animationDurationUpdate: 0,
         tooltip:{ 
             trigger:'axis', 
             backgroundColor: tooltipBg,
+            borderColor: tooltipBorder,
             textStyle: { color: tooltipText },
             formatter:function(p){
                 return _Upload + ': '+bytes(p[0].data)+'<br/>'+_Download + ': '+bytes(p[1].data);
@@ -2883,7 +3007,9 @@
         },
         xAxis:{ 
             type:'category', 
-            data:x, 
+            data:x,
+            min: 0,
+            max: TRAFFIC_SAMPLE_POINTS - 1,
             boundaryGap:false, 
             axisLabel:{show:false, color:axisLabelColor}, 
             axisLine:axis.axisLine, 
@@ -2920,6 +3046,7 @@
                     width: 1.2
                 },
                 areaStyle:{opacity:0.18}, 
+                markPoint: wanPoint(up, uploadColor),
                 data:up 
             },
             { 
@@ -2931,20 +3058,12 @@
                     width: 1.2  
                 },
                 areaStyle:{opacity:0.18}, 
+                markPoint: wanPoint(down, downloadColor),
                 data:down 
             }
         ],
         legend:{ top:0, textStyle:{color:axisLabelColor} }
     });
-
-    if(typeof up === 'undefined' || up.length === 0){
-        up = [];
-        down = [];
-        for(var i=0; i<TRAFFIC_SAMPLE_POINTS; i++){
-            up.push(0);
-            down.push(0);
-        }
-    }
 
     var $tbody = $('#client-body');
     var activeUsersData = [];
@@ -2999,13 +3118,13 @@
         });
     }
 
-    function formatTraffic(bytes) {
+    function formatTraffic(bytes, separator) {
         return formatUnitValue(bytes, {
             units: ['B', 'KB', 'MB', 'GB'],
             minUnitIndex: 1,
             decimals: 1,
             compactMaxUnitIndex: 2,
-            separator: ''
+            separator: separator || ''
         });
     }
 
@@ -3118,7 +3237,7 @@
     function renderClientList() {
         $tbody.empty();
         if (!activeUsersData || activeUsersData.length === 0) {
-            $tbody.html('<tr><td colspan="8" style="text-align:center;color:#888;">' + _NoData + '</td></tr>');
+            $tbody.html('<tr><td colspan="8" style="text-align:center;color:var(--fwx-muted, #888);">' + _NoData + '</td></tr>');
             return;
         }
         
@@ -3210,7 +3329,7 @@
                 'justify-content': 'center',
                 'width': '100%',
                 'min-height': '60px',
-                'color': '#888',
+                'color': 'var(--fwx-muted, #888)',
                 'font-size': '14px'
             }).text(_NoData);
             $container.append($noData);
@@ -3410,13 +3529,13 @@
     var hostRenderInterval = null; 
     var isFirstRender = true; 
     
-    var userColors = [
+    var userColors = getPalette('--fwx-name-colors', [
         '#38bdf8',
         '#14b8a6',
         '#c084fc',
         '#3b82f6',
         '#84cc16'
-    ];
+    ]);
     
     function getUserColor(mac) {
         if (!mac) return userColors[0];
@@ -3564,9 +3683,8 @@
         
         if(!$container.length) return;
         
-        if(!Array.isArray(hostList)) {
-            hostList = [];
-        }
+        // LuCI may serialize an empty host list as {}.
+        hostList = Array.isArray(hostList) ? hostList.slice(0, 8) : [];
         
         $container.find('.active-url-header').remove();
         
@@ -3579,14 +3697,13 @@
         });
         
         var newHosts = [];
-        if(hostList && hostList.length > 0) {
-            hostList.forEach(function(newHost) {
-                var newKey = getHostKey(newHost);
-                if(currentKeys.indexOf(newKey) === -1 && cachedHostKeys.indexOf(newKey) === -1) {
-                    newHosts.push(newHost);
-                }
-            });
-        }
+        hostList.forEach(function(newHost) {
+            if (!newHost || typeof newHost !== 'object') return;
+            var newKey = getHostKey(newHost);
+            if(currentKeys.indexOf(newKey) === -1 && cachedHostKeys.indexOf(newKey) === -1) {
+                newHosts.push(newHost);
+            }
+        });
         
         if(newHosts.length === 0 && currentKeys.length === 0 && !isRenderingHosts) {
             $container.children().not('.active-url-header').remove();
@@ -3596,7 +3713,7 @@
                 'justify-content': 'center',
                 'width': '100%',
                 'min-height': '60px',
-                'color': '#888',
+                'color': 'var(--fwx-muted, #888)',
                 'font-size': '14px',
                 'padding': '20px'
             }).text(_NoData);
@@ -3614,14 +3731,15 @@
         if(!trafficData || !trafficData.interface || !trafficData.traffic) return;
         
         var newInterface = trafficData.interface || '';
-        if(newInterface !== currentInterface){
+        var switched = newInterface !== currentInterface;
+        if(switched){
             currentInterface = newInterface;
             updateTrafficTitle(currentInterface);
         }
         
         var upData = [];
         var downData = [];
-        trafficData.traffic.forEach(function(item){
+        (Array.isArray(trafficData.traffic) ? trafficData.traffic : []).forEach(function(item){
             upData.push(item.up || 0);
             downData.push(item.down || 0);
         });
@@ -3635,44 +3753,13 @@
             downData = downData.slice(-TRAFFIC_SAMPLE_POINTS);
         }
         
-        var dataChanged = false;
-        if(!up || up.length !== upData.length){
-            dataChanged = true;
-        } else {
-            for(var i = 0; i < upData.length; i++){
-                if(up[i] !== upData[i] || down[i] !== downData[i]){
-                    dataChanged = true;
-                    break;
-                }
-            }
+        var changed = switched || up.length !== upData.length || upData.some(function(value, index) {
+            return value !== up[index] || downData[index] !== down[index];
+        });
+        if (changed) {
+            updateWanChart(upData, downData, switched ? 0 : wanSampleShift(upData, downData));
         }
-        
-        if(dataChanged){
-            var maxValue = 0;
-            for(var i = 0; i < upData.length; i++){
-                maxValue = Math.max(maxValue, upData[i], downData[i]);
-            }
-            
-            var interval = calculateYAxisInterval(maxValue);
-            
-            var suggestedMax = interval * 6;
-            
-            up = upData;
-            down = downData;
-            lineWan.setOption({ 
-                yAxis: {
-                    interval: interval,
-                    max: suggestedMax
-                },
-                series:[
-                    {data:up},
-                    {data:down}
-                ],
-                animation: false,  
-                animationDurationUpdate: 0  
-            }, { notMerge: false, lazyUpdate: false });
-        }
-        
+
         var lastUp = upData.length > 0 ? upData[upData.length - 1] : 0;
         var lastDown = downData.length > 0 ? downData[downData.length - 1] : 0;
         updateWanRealtimeRate(lastUp, lastDown);
@@ -3711,9 +3798,11 @@
             return isFinite(number) && number >= 0 ? number : null;
         }
         var ranked_users = users.map(function(user, index) {
+            var upload = valid_bytes(user.up_bytes);
+            var download = valid_bytes(user.down_bytes);
             var total = valid_bytes(user.total_bytes);
-            if (total === null) total = (valid_bytes(user.up_bytes) || 0) + (valid_bytes(user.down_bytes) || 0);
-            return { user: user, total: total, index: index };
+            if (total === null) total = (upload || 0) + (download || 0);
+            return { user: user, total: total, upload: upload, download: download, index: index };
         }).sort(function(a, b) {
             return b.total - a.total || a.index - b.index;
         }).slice(0, 8);
@@ -3735,14 +3824,19 @@
                 .text(name === '--' ? '?' : name.charAt(0).toUpperCase());
             var $info = $('<div>').addClass('user-traffic-info');
             var $meter = $('<div>').addClass('user-traffic-meter');
-            var $track = $('<div>').addClass('user-traffic-track').attr('aria-hidden', 'true')
-                .append($('<span>').addClass('user-traffic-fill').css('width', percent + '%'));
+            var $fill = $('<span>').addClass('user-traffic-fill').css('width', percent + '%');
+            // Total bytes determine bar length. Only split it when both counters are known.
+            if (entry.upload !== null && entry.download !== null && entry.upload + entry.download > 0) {
+                var uploadShare = entry.upload / (entry.upload + entry.download) * 100;
+                $fill.addClass('is-split').css('--upload-share', uploadShare + '%');
+            }
+            var $track = $('<div>').addClass('user-traffic-track').attr('aria-hidden', 'true').append($fill);
             $meter.append($track).append($('<span>').addClass('user-traffic-total').text(traffic));
             $info.append($('<div>').addClass('user-traffic-name').text(name)).append($meter);
             var $tooltip = $('<div>').addClass('tooltip user-traffic-tooltip');
             [[_User, name], ['MAC', user.mac || '--'], [_IP, user.ip || '--'],
-                [_UpstreamTraffic, formatTraffic(valid_bytes(user.up_bytes) || 0)],
-                [_DownstreamTraffic, formatTraffic(valid_bytes(user.down_bytes) || 0)],
+                [_UpstreamTraffic, formatTraffic(entry.upload || 0)],
+                [_DownstreamTraffic, formatTraffic(entry.download || 0)],
                 [_TotalTraffic, traffic]].forEach(function(pair) {
                 $tooltip.append($('<div>').addClass('tooltip-row')
                     .append($('<span>').addClass('tooltip-label').text(pair[0] + ':'))
@@ -3775,14 +3869,17 @@
         };
         var resize_frame;
         function resize_charts() {
+            finishWanSlide();
             cancelAnimationFrame(resize_frame);
             resize_frame = requestAnimationFrame(function() {
                 charts.forEach(function(chart) { chart.resize(); });
             });
         }
         function update_chart_layout() {
+            finishWanSlide();
             if (dashboard_media.matches) {
                 lineWan.setOption({
+                    series: wanSeriesData(),
                     grid: { left: 4, right: 8, top: 24, bottom: 8, containLabel: true },
                     tooltip: { confine: true }
                 });
@@ -3796,11 +3893,14 @@
                 });
 
             } else {
+                desktop_options[0].series = wanSeriesData();
                 charts.forEach(function(chart, index) { chart.setOption(desktop_options[index]); });
                 pieApp.setOption({ series: [desktop_pie] });
             }
             resize_charts();
         }
+        document.addEventListener('visibilitychange', finishWanSlide);
+        wanReducedMotion.addEventListener('change', finishWanSlide);
         dashboard_media.addEventListener('change', update_chart_layout);
         window.addEventListener('resize', resize_charts);
         if (window.ResizeObserver) {

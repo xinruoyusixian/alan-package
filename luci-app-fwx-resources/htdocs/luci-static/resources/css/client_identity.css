@@ -1,0 +1,31 @@
+img.user-brand-logo {
+    display: inline-block;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+    vertical-align: middle;
+}
+img.user-brand-logo.is-wordmark { width: 48px; object-fit: cover; }
+[data-darkmode="true"] img.user-brand-logo.is-wordmark:not([data-brand="lenovo"]):not([data-brand="imou"]),
+[data-darkmode="true"] img.user-brand-logo[data-brand="iflytek"],
+[data-darkmode="true"] img.user-brand-logo[data-brand="apple"] { filter: brightness(0) invert(1); }
+[data-darkmode="true"] img.user-brand-logo[data-brand="huawei"] { filter: invert(1) hue-rotate(180deg); }
+
+.fwx-client-avatar {
+    --icon-size: 24px; display: inline-flex; flex: none; align-items: center; justify-content: center;
+    width: calc(var(--icon-size) * 1.5); height: var(--icon-size);
+}
+.fwx-client-avatar .user-brand-logo { width: var(--icon-size); height: var(--icon-size); }
+.fwx-client-avatar .user-brand-logo.is-wordmark { width: calc(var(--icon-size) * 1.5); }
+.fwx-client-letter {
+    display: inline-flex; align-items: center; justify-content: center; color: #fff;
+    width: var(--icon-size); height: var(--icon-size); border-radius: 22%;
+    font-size: calc(var(--icon-size) * .5); font-weight: 700; line-height: 1;
+}
+.fwx-client-avatar .user-brand-logo + .fwx-client-letter { display: none; }
+.fwx-client-label {
+    display: inline-flex; align-items: center; vertical-align: middle; gap: 7px; min-width: 0; max-width: 100%;
+}
+.fwx-client-label > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.fwx-client-label .fwx-client-avatar { --icon-size: 20px; }

@@ -2,20 +2,56 @@
 <link rel="stylesheet" href="<%=resource%>/css/common.css">
 <script src="<%=resource%>/jquery-3.7.1.min.js"></script>
 <script src="<%=resource%>/common.js"></script>
+<style>
+  .lan-picker { flex:1; min-width:0; max-width:540px; }
+  .lan-tags, .lan-add-row, .lan-dialog-header, .lan-actions { display:flex; align-items:center; gap:8px; }
+  .lan-tags { flex-wrap:wrap; }
+  .lan-tags button { display:inline-flex; align-items:center; gap:8px; min-height:32px; padding:4px 10px; border:1px solid var(--border-color-low,#dbe3ef); border-radius:6px; background:var(--background-color-low,#f3f7fc); color:inherit; cursor:pointer; font:inherit; }
+  .lan-tags button span { font-size:17px; line-height:1; }
+  #lan-open { background:transparent; color:var(--primary-color-high,#397ce7); border:1px dashed currentColor; }
+  #lan-open:disabled { opacity:.5; cursor:wait; }
+  #lan-dialog {
+    box-sizing:border-box; width:520px; max-width:calc(100vw - 28px); max-height:calc(100vh - 32px);
+    margin:auto; padding:20px; overflow:auto; border:1px solid var(--border-color-low,#e5e7eb);
+    border-radius:12px; background:var(--dialog-background,#fff); color:var(--text-color-high,#273244);
+    box-shadow:0 14px 42px rgba(0,0,0,.18);
+  }
+  #lan-dialog::backdrop { background:rgba(15,23,42,.4); }
+  .lan-dialog-header { justify-content:space-between; }
+  #lan-dialog-title { font-size:16px; font-weight:600; color:inherit; margin:0; padding:0; }
+  .lan-tip, #lan-count { color:var(--text-color-medium,#64748b); font-size:12px; }
+  .lan-tip { margin:6px 0 14px; line-height:1.5; }
+  .lan-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(138px,1fr)); gap:8px; max-height:min(32vh,240px); overflow:auto; }
+  .lan-options label { display:flex; align-items:center; gap:8px; padding:9px 10px; margin:0; min-width:0; overflow-wrap:anywhere; cursor:pointer; color:inherit; border:1px solid var(--border-color-low,#dbe3ef); border-radius:6px; font-size:13px; }
+  .lan-options label:has(:checked) { border-color:var(--primary-color-high,#397ce7); background:rgba(59,130,246,.08); }
+  #lan-options input[type=checkbox] { width:16px; height:16px; flex:none; margin:0; padding:0; accent-color:var(--primary-color-high,#397ce7); }
+  .lan-manual-label { display:block; margin:16px 0 7px; font-size:13px; color:inherit; }
+  #lan-ifname { flex:1; width:0; min-width:0; box-sizing:border-box; height:36px; margin:0; padding:6px 10px; border:1px solid var(--border-color-medium,#d1d5db); border-radius:6px; background:var(--background-color-high,#fff); color:inherit; }
+  #lan-dialog .btn { flex:none; padding:6px 18px; min-height:36px; border-radius:6px; font-size:13px; }
+  .lan-actions { justify-content:flex-end; margin-top:18px; }
+  .lan-error { color:#e05252; font-size:12px; margin-top:6px; }
+  @media(max-width:720px) {
+    .lan-picker { width:100%; }
+    #lan-dialog { padding:16px; }
+    .lan-options { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  }
+</style>
 <div class="fwx-form-card">
   <div class="form-title"><%:System Configuration%></div>
   <div class="form-desc"><%:Configure system settings%></div>
 
   <div class="form-row">
-    <label class="form-label"><%:LAN Interface%></label>
-    <div style="flex: 1;">
-      <input id="lan-ifname" type="text" placeholder="br-lan" class="input-short">
-      <div class="error-msg" id="lan-ifname-error" style="display:none; color:#f87171; font-size:12px; margin-top:4px;"></div>
+    <label class="form-label" for="lan-open"><%:LAN Interface%></label>
+    <div class="lan-picker">
+      <div class="lan-tags" id="lan-tags">
+        <button type="button" id="lan-open" aria-haspopup="dialog" aria-controls="lan-dialog" aria-describedby="lan-interface-hint" disabled><span aria-hidden="true">+</span><%:Add interface%></button>
+      </div>
+      <div id="lan-open-error" role="alert" class="lan-error" style="display:none"></div>
     </div>
   </div>
 
-  <div class="form-desc" style="margin-top: -10px; margin-bottom: 20px;">
-    <span><%:LAN interface name for terminal detection. Default is bridge interface (br-lan). If LAN port is changed to physical interface, please modify to the corresponding name, such as eth0.%></span>
+  <div class="form-desc" id="lan-interface-hint" style="margin-top: -10px; margin-bottom: 20px;">
+    <span><%:The system uses the selected LAN interfaces to determine packet direction for application filtering, traffic statistics and other features. Leave this setting unchanged unless you have created a new LAN interface.%></span>
   </div>
 
   <div class="form-row">
@@ -28,6 +64,18 @@
 
   <div class="form-desc" style="margin-top: -10px; margin-bottom: 20px;">
     <span><%:Send TCP reset packets when a TCP connection is filtered.%></span>
+  </div>
+
+  <div class="form-row">
+    <label class="form-label" for="dns-filter"><%:DNS domain filtering%></label>
+    <label class="switch">
+      <input type="checkbox" id="dns-filter" aria-describedby="dns-filter-hint" checked>
+      <span class="slider"></span>
+    </label>
+  </div>
+
+  <div class="form-desc" id="dns-filter-hint" style="margin-top: -10px; margin-bottom: 20px;">
+    <span><%:DNS filtering can block some apps that HTTP/HTTPS filtering cannot, but may cause a sudden increase in system connections.%></span>
   </div>
 
   <div class="form-row">
@@ -87,6 +135,25 @@
   <div class="status-tip" id="system-tip"></div>
 </div>
 
+<dialog id="lan-dialog" aria-labelledby="lan-dialog-title" aria-describedby="lan-tip">
+  <div class="lan-dialog-header">
+    <h3 id="lan-dialog-title"><%:Select LAN interfaces%></h3>
+    <span id="lan-count" aria-live="polite"></span>
+  </div>
+  <div class="lan-tip" id="lan-tip"><%:Select up to 16 LAN interfaces. Select VLAN interfaces separately.%></div>
+  <div class="lan-options" id="lan-options"></div>
+  <label class="lan-manual-label" for="lan-ifname"><%:Enter an interface name%></label>
+  <div class="lan-add-row">
+    <input id="lan-ifname" type="text" placeholder="eth0.10" maxlength="15" autocomplete="off" spellcheck="false" aria-describedby="lan-ifname-error">
+    <button type="button" class="btn btn-secondary" id="lan-add"><%:Add%></button>
+  </div>
+  <div id="lan-ifname-error" role="alert" class="lan-error" style="display:none"></div>
+  <div class="lan-actions">
+    <button type="button" class="btn btn-secondary" id="lan-cancel"><%:Cancel%></button>
+    <button type="button" class="btn" id="lan-confirm"><%:Confirm%></button>
+  </div>
+</dialog>
+
 <script>
 (function(){
   var _SavedSuccessfully = '<%:Saved successfully%>';
@@ -107,12 +174,87 @@
     }
   }
 
-  function validateLanIfname(lanIfname) {
-    if (!lanIfname || lanIfname.trim() === '') {
-      return false;
+  var selected_lans = [], available_lans = [], draft_lans = [];
+  const lan_dialog = document.getElementById('lan-dialog');
+
+  function valid_lan(name) {
+    return typeof name === 'string' && /^[a-zA-Z0-9_.:-]{1,15}$/.test(name) &&
+      name !== '.' && name !== '..' && name !== 'lo';
+  }
+
+  function render_lans() {
+    $('#lan-tags .lan-tag').remove();
+    selected_lans.forEach(function(name) {
+      $('<button type="button" class="lan-tag">').text(name).append($('<span aria-hidden="true">').text('×'))
+        .attr('aria-label', '<%:Remove%> ' + name)
+        .on('click', function() {
+          selected_lans = selected_lans.filter(function(item) { return item !== name; });
+          render_lans();
+        }).insertBefore('#lan-open');
+    });
+  }
+
+  function update_lan_count() {
+    $('#lan-count').text(draft_lans.length + ' / 16');
+  }
+
+  function toggle_lan(name, add) {
+    clearError('lan-ifname');
+    if (add && !draft_lans.includes(name)) {
+      if (!valid_lan(name) || draft_lans.length >= 16) {
+        showError('lan-ifname', valid_lan(name) ? '<%:Select at most 16 interfaces%>' : _InvalidLANInterface);
+        return false;
+      }
+      draft_lans.push(name);
+    } else if (!add) {
+      draft_lans = draft_lans.filter(function(item) { return item !== name; });
     }
-    const regex = /^[a-zA-Z0-9-]{2,16}$/;
-    return regex.test(lanIfname);
+    update_lan_count();
+    return true;
+  }
+
+  function append_lan_option(name) {
+    var box = $('<input type="checkbox">').val(name).prop('checked', draft_lans.includes(name))
+      .on('change', function() {
+        if (!toggle_lan(name, this.checked)) this.checked = false;
+      });
+    $('<label>').append(box, $('<span>').text(name)).appendTo('#lan-options');
+    return box;
+  }
+
+  function open_lan_dialog() {
+    draft_lans = selected_lans.slice();
+    $('#lan-ifname').val('');
+    clearError('lan-ifname');
+    $('#lan-options').empty();
+    new Set(draft_lans.concat(available_lans)).forEach(append_lan_option);
+    update_lan_count();
+    lan_dialog.showModal();
+    $('#lan-options').scrollTop(0);
+    lan_dialog.scrollTop = 0;
+  }
+
+  function add_lan() {
+    var name = $('#lan-ifname').val().trim();
+    if (!toggle_lan(name, true)) return false;
+    var box = $('#lan-options input').filter(function() { return this.value === name; });
+    if (!box.length) box = append_lan_option(name);
+    box.prop('checked', true);
+    box[0].scrollIntoView({ block: 'nearest' });
+    $('#lan-ifname').val('').trigger('focus');
+    return true;
+  }
+
+  function confirm_lans() {
+    if ($('#lan-ifname').val().trim() && !add_lan()) return;
+    if (!draft_lans.length) {
+      showError('lan-ifname', '<%:Select at least one LAN interface%>');
+      return;
+    }
+    selected_lans = draft_lans.slice();
+    clearError('lan-open');
+    render_lans();
+    lan_dialog.close();
   }
 
   function validateInternetCheckDomain(domain) {
@@ -135,16 +277,26 @@
 
   function refresh() {
     $('#system-tip').text(_Loading);
+    $('#system-save, #lan-open').prop('disabled', true);
     $.getJSON(apiGet, function(resp){
+      if (!resp || resp.code !== 2000 || !resp.data || !resp.data.fwx) {
+        $('#system-tip').text(_LoadFailed);
+        return;
+      }
       const d = (resp && resp.data) || {};
       const fwx = d.fwx || {};
-      const lanIfname = fwx.lan_ifname || 'br-lan';
+      available_lans = Array.isArray(d.device_list) ? d.device_list.filter(valid_lan) : [];
+      selected_lans = Array.isArray(fwx.lan_ifname_list) && fwx.lan_ifname_list.length ?
+        fwx.lan_ifname_list.slice() : [fwx.lan_ifname || 'br-lan'];
       const tcpRst = fwx.tcp_rst !== undefined ? Number(fwx.tcp_rst) : 1;
       const themeMode = fwx.theme_mode !== undefined ? fwx.theme_mode : 0;
       const internetCheckDomain = fwx.internet_check_domain || 'www.bing.com';
       const internetCheckInterval = fwx.internet_check_interval || 5;
-      $('#lan-ifname').val(lanIfname);
+      clearError('lan-open');
+      render_lans();
+      $('#system-save, #lan-open').prop('disabled', false);
       $('#tcp-rst').prop('checked', tcpRst === 1);
+      $('#dns-filter').prop('checked', Number(fwx.dns_filter) !== 0);
       $('#theme-mode').val(themeMode.toString());
       $('#internet-check-domain').val(internetCheckDomain);
       $('#internet-check-interval').val(String(internetCheckInterval));
@@ -155,18 +307,17 @@
   }
 
   function save() {
-    const lanIfname = $('#lan-ifname').val().trim();
     const tcpRst = $('#tcp-rst').is(':checked') ? 1 : 0;
     const themeMode = $('#theme-mode').val();
     const internetCheckDomain = $('#internet-check-domain').val().trim() || 'www.bing.com';
     const internetCheckInterval = $('#internet-check-interval').val();
     
-    if (!validateLanIfname(lanIfname)) {
-      showError('lan-ifname', _InvalidLANInterface);
+    if (!selected_lans.length || selected_lans.length > 16 || !selected_lans.every(valid_lan)) {
+      showError('lan-open', '<%:Select at least one LAN interface%>');
       return;
     }
     
-    clearError('lan-ifname');
+    clearError('lan-open');
     if (!validateInternetCheckDomain(internetCheckDomain)) {
       showError('internet-check-domain', _InvalidInternetCheckDomain);
       return;
@@ -174,8 +325,10 @@
     clearError('internet-check-domain');
     
     const payload = { 
-      lan_ifname: lanIfname,
+      lan_ifname: selected_lans[0],
+      lan_ifname_list: JSON.stringify(selected_lans),
       tcp_rst: tcpRst,
+      dns_filter: $('#dns-filter').is(':checked') ? 1 : 0,
       theme_mode: themeMode,
       internet_check_domain: internetCheckDomain,
       internet_check_interval: internetCheckInterval
@@ -202,13 +355,12 @@
     });
   }
 
-  $('#lan-ifname').on('blur', function() {
-    const value = $(this).val().trim();
-    if (value && !validateLanIfname(value)) {
-      showError('lan-ifname', _InvalidLANInterface);
-    } else {
-      clearError('lan-ifname');
-    }
+  $('#lan-open').on('click', open_lan_dialog);
+  $('#lan-cancel').on('click', function() { lan_dialog.close(); });
+  $('#lan-confirm').on('click', confirm_lans);
+  $('#lan-add').on('click', add_lan);
+  $('#lan-ifname').on('keydown', function(event) {
+    if (event.key === 'Enter') { event.preventDefault(); add_lan(); }
   });
 
   $('#internet-check-domain').on('blur', function() {
