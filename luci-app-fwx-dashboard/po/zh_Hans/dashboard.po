@@ -52,6 +52,9 @@ msgstr "下载"
 msgid "Active Apps"
 msgstr "活跃 APP"
 
+msgid "To identify more apps, please %supdate the feature library%s."
+msgstr "想要识别更多应用，请先%s更新特征库%s"
+
 msgid "App Usage Distribution"
 msgstr "APP 使用时长分布"
 

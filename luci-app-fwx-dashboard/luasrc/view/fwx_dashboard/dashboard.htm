@@ -46,6 +46,28 @@
     #active-app-card {
         min-height: auto;
     }
+    .active-app-heading {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 2px 12px;
+    }
+    #app-feature-hint {
+        font-size: 12px;
+        line-height: 1.5;
+        color: var(--fwx-muted, var(--text-color-medium, #667085));
+    }
+    #app-feature-hint[hidden],
+    .dashboard_mobile #app-feature-hint {
+        display: none;
+    }
+    #app-feature-hint a {
+        color: var(--fwx-link, var(--primary-color-high, #2563eb));
+        white-space: nowrap;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
     .card h3 { margin: 0 0 2px 0; font-size: 14px; }
     .chart-container {
         flex: 1;
@@ -1474,7 +1496,17 @@
                 </div>
             </div>
             <div class="card full" id="active-app-card">
-                <h3>正在访问</h3>
+                <div class="active-app-heading">
+                    <h3>正在访问</h3>
+                    <% if require("nixio.fs").access("/usr/lib/lua/luci/view/fwx_feature/feature.htm") then %>
+                    <span id="app-feature-hint" hidden>
+                        <%=string.format(
+                            require("luci.i18n").translate("To identify more apps, please %supdate the feature library%s."),
+                            '<a href="' .. url('admin/fwx_advance/fwx_feature') .. '#online" target="_blank" rel="noopener noreferrer">',
+                            '</a>')%>
+                    </span>
+                    <% end %>
+                </div>
                 <div class="app-grid" id="active-apps"></div>
     </div>
             <div class="card" id="pie-app-card">
@@ -1823,6 +1855,7 @@
         dashboardRequest('<%=url("admin/dashboard_api/get_dashboard_common")%>')
             .then(updateDashboardData)
             .catch(function(e) {
+                $('#app-feature-hint').prop('hidden', true);
                 console.error('Failed to load dashboard data:', e);
             });
     }
@@ -2171,6 +2204,7 @@
         var hosts = data.active_host || {};
         var traffic = data.interface_traffic || {};
         
+        $('#app-feature-hint').prop('hidden', sys.feature_is_factory !== 1 || isMobileDashboard());
         if(sys.hostname) {
             $('#sys-hostname').text(sys.hostname).attr('title', sys.hostname);
         } else {
